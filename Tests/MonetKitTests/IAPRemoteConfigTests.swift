@@ -1,0 +1,57 @@
+import XCTest
+@testable import MonetKit
+
+final class IAPRemoteConfigTests: XCTestCase {
+
+    override func setUp() {
+        super.setUp()
+        MonetConfig.defaultProductIDs = ["com.example.app.week", "com.example.app.year"]
+    }
+
+    override func tearDown() {
+        MonetConfig.defaultProductIDs = []
+        super.tearDown()
+    }
+
+    func testDecodingFallsBackToDefaultProductIDsWhenAllProductMissing() throws {
+        let json = Data(#"{"PaywallConfig": {}}"#.utf8)
+
+        let config = try JSONDecoder().decode(IAPRemoteConfig.self, from: json)
+
+        XCTAssertEqual(config.allProduct, MonetConfig.defaultProductIDs)
+    }
+
+    func testAllIDsMergesRemoteAndCompiledInWithoutDuplicates() throws {
+        let json = Data(#"{"AllProduct": ["com.example.app.year", "com.example.app.month"]}"#.utf8)
+
+        let config = try JSONDecoder().decode(IAPRemoteConfig.self, from: json)
+
+        XCTAssertEqual(
+            config.allIDs,
+            ["com.example.app.week", "com.example.app.year", "com.example.app.month"]
+        )
+    }
+
+    func testPlacementFallsBackToDefaultPlacement() throws {
+        let json = Data(#"""
+        {"PaywallConfig": {"default": {"enable": false, "type": "dialog", "variant": 3}}}
+        """#.utf8)
+
+        let config = try JSONDecoder().decode(IAPRemoteConfig.self, from: json)
+        let placement = config.config(for: "not_configured")
+
+        XCTAssertFalse(placement.enable)
+        XCTAssertEqual(placement.paywallType, .dialog)
+        XCTAssertEqual(placement.variant, 3)
+    }
+
+    func testPlacementInheritsShowTipTextWhenNotSetPerPlacement() throws {
+        let json = Data(#"""
+        {"ShowTipTextPaywall": true, "PaywallConfig": {"onboarding": {"enable": true}}}
+        """#.utf8)
+
+        let config = try JSONDecoder().decode(IAPRemoteConfig.self, from: json)
+
+        XCTAssertTrue(config.config(for: "onboarding").showTipTextPaywall)
+    }
+}
