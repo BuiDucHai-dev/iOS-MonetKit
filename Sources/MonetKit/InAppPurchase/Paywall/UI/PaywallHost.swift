@@ -23,6 +23,7 @@ private struct PaywallHostModifier: ViewModifier {
                             .zIndex(Double(index * 10 + request.type.level))
                     }
                 }
+                .ignoresSafeArea()
                 .animation(.spring(response: 0.28, dampingFraction: 0.98), value: manager.requests.map(\.id))
             }
     }
