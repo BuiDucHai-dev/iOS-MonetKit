@@ -2,38 +2,11 @@
 //  IAPRemoteConfig.swift
 //  MonetKit
 //
-//  Remote-driven IAP catalog & paywall configuration (Remote Config key `iap_config`).
-//  Contains "AllProduct" (product IDs to load) and "PaywallConfig" (per-placement configs).
-//
-//  JSON shape on the Firebase console:
-//      {
-//        "AllProduct": ["com.example.app.week", "com.example.app.year"],
-//        "PaywallConfig": {
-//          "onboarding": {
-//            "enable": true,
-//            "type": "fullscreen",
-//            "variant": 1,
-//            "ids": ["com.example.app.week", "com.example.app.year"],
-//            "default_selection": 0
-//          },
-//          "default": { "enable": true, "type": "fullscreen", "variant": 1, "default_selection": 0 }
-//        },
-//        "ShowTipTextPaywall": false
-//      }
-//
-//  Placements are plain strings here so each app can keep its own placement enum:
-//
-//      extension IAPRemoteConfig {
-//          func config(for placement: PaywallPlacement) -> PaywallPlacementConfig {
-//              config(for: placement.rawValue)
-//          }
-//      }
-//
 
 import Foundation
 
 /// IAP & paywall configuration loaded from Firebase Remote Config (key: `iap_config`).
-public struct IAPRemoteConfig: Codable, Equatable {
+public struct IAPRemoteConfig: Codable, Equatable, Sendable {
 
     /// Product IDs from the "AllProduct" key.
     public var allProduct: [String] = MonetConfig.defaultProductIDs

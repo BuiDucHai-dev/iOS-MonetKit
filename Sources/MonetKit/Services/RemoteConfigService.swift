@@ -2,16 +2,6 @@
 //  RemoteConfigService.swift
 //  MonetKit
 //
-//  Firebase Remote Config wrapper.
-//  - `configure(defaults:)` registers local defaults, starts the realtime listener,
-//    and performs the initial fetch/activate in one launch-time call.
-//  - Realtime updates keep running afterwards (changes on the Firebase console
-//    reach running apps within seconds — no app update needed).
-//  - Exposes typed reads (bool/string/int) and JSON decoding, keyed by String.
-//
-//  Apps keep their own `RemoteConfigKey` enum and pass `key.rawValue` in, so the
-//  set of keys stays app-specific while the plumbing is shared.
-//
 
 import Foundation
 import FirebaseRemoteConfig
@@ -55,6 +45,16 @@ public enum RemoteConfigService {
 
     public static func bool(for key: String) -> Bool {
         RemoteConfig.remoteConfig().configValue(forKey: key).boolValue
+    }
+
+    /// Same as `bool(for:)` but distinguishes "key has no value at all" from "key is false".
+    /// Firebase reports `false` for a missing key, which would silently disable whatever
+    /// the flag guards — pass the value to assume when nothing has been published yet.
+    public static func bool(for key: String, default defaultValue: Bool) -> Bool {
+        let value = RemoteConfig.remoteConfig().configValue(forKey: key)
+        // `.static` means neither the server nor the registered defaults supplied a value.
+        guard value.source != .static else { return defaultValue }
+        return value.boolValue
     }
 
     public static func string(for key: String) -> String {

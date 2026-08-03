@@ -26,4 +26,9 @@ public enum MonetConfig {
 
     /// Placement name used when a specific placement has no entry in `PaywallConfig`.
     nonisolated(unsafe) public static var defaultPlacementKey: String = "default"
+
+    /// Remote Config key acting as the global paywall kill-switch.
+    /// When the key is absent from Remote Config, paywalls are treated as ENABLED —
+    /// forgetting to publish the flag must never silently kill monetization.
+    nonisolated(unsafe) public static var paywallEnabledKey: String = "paywall_enabled"
 }

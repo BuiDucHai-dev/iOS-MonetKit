@@ -2,9 +2,6 @@
 //  Product+Extensions.swift
 //  MonetKit
 //
-//  Helper extensions for StoreKit.Product:
-//  checking free trial, calculating trial days, discount offers, and intro period labels.
-//
 
 import Foundation
 import StoreKit

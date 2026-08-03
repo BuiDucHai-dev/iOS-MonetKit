@@ -2,28 +2,10 @@
 //  StoreKitManager.swift
 //  MonetKit
 //
-//  Central manager for in-app purchases (StoreKit 2):
-//  loading products, checking entitlements, purchasing, restoring.
-//
-//  Usage:
-//      MonetConfig.defaultProductIDs = StoreProducts.all         // once, at launch
-//      await StoreKitManager.shared.configure()                  // at app launch
-//      StoreKitManager.shared.isPremium                          // entitlement check
-//      await StoreKitManager.shared.purchase("weekly")           // buy
-//      await StoreKitManager.shared.restore()                    // restore
-//
 
 import Foundation
 import Observation
 import StoreKit
-
-/// Result of a purchase attempt, simplified for UI consumption.
-public enum PurchaseOutcome: Equatable {
-    case success
-    case cancelled
-    case pending    // e.g. Ask to Buy — completes later via Transaction.updates
-    case failed
-}
 
 @MainActor
 @Observable
@@ -37,6 +19,10 @@ public final class StoreKitManager {
     /// Ids passed to the most recent `configure(ids:)`, used as the entitlement
     /// fallback set. Defaults to `MonetConfig.defaultProductIDs`.
     private var configuredIDs: [String] = []
+
+    /// Ids with a `Product.products(for:)` request in flight, so two paywalls opening
+    /// at once don't fire the same App Store request twice.
+    private var inFlightIDs: Set<String> = []
 
     /// Product ids the user currently owns (active subscriptions / non-consumables).
     public private(set) var purchasedProductIDs: Set<String> = [] {
@@ -75,6 +61,8 @@ public final class StoreKitManager {
         products.first { $0.id == id }
     }
 
+    /// Replace the catalog with exactly `ids`. Use `ensureLoaded(ids:)` to add products
+    /// for one paywall without dropping the ones already loaded.
     public func loadProducts(ids: [String]) async {
         do {
             let loaded = try await Product.products(for: ids)
@@ -86,6 +74,33 @@ public final class StoreKitManager {
         } catch {
             #if DEBUG
             print("[StoreKit] loadProducts failed: \(error.localizedDescription)")
+            #endif
+        }
+    }
+
+    /// Load only the ids not already loaded, merging into `products` instead of
+    /// replacing it. Safe to call from every paywall on appear.
+    public func ensureLoaded(ids: [String]) async {
+        let known = Set(products.map(\.id))
+        let missing = ids.filter { !known.contains($0) && !inFlightIDs.contains($0) }
+        guard !missing.isEmpty else { return }
+
+        inFlightIDs.formUnion(missing)
+        defer { inFlightIDs.subtract(missing) }
+
+        do {
+            let loaded = try await Product.products(for: missing)
+            for id in missing {
+                guard let product = loaded.first(where: { $0.id == id }),
+                      !products.contains(where: { $0.id == id }) else { continue }
+                products.append(product)
+            }
+            #if DEBUG
+            print("[StoreKit] ensureLoaded: requested \(missing.count), catalog now \(products.count)")
+            #endif
+        } catch {
+            #if DEBUG
+            print("[StoreKit] ensureLoaded failed: \(error.localizedDescription)")
             #endif
         }
     }

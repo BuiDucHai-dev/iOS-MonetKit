@@ -45,6 +45,26 @@ final class IAPRemoteConfigTests: XCTestCase {
         XCTAssertEqual(placement.variant, 3)
     }
 
+    func testPlacementLevelPascalCaseTipTextKeyOverridesGlobal() throws {
+        let json = Data(#"""
+        {"ShowTipTextPaywall": true, "PaywallConfig": {"onboarding": {"ShowTipTextPaywall": false}}}
+        """#.utf8)
+
+        let config = try JSONDecoder().decode(IAPRemoteConfig.self, from: json)
+
+        XCTAssertFalse(config.config(for: "onboarding").showTipTextPaywall)
+    }
+
+    func testEncodedPlacementUsesPascalCaseTipTextKey() throws {
+        // `jsonString` là default đăng ký với Firebase — phải trùng key với payload trên console.
+        let config = IAPRemoteConfig(
+            paywallConfig: ["onboarding": PaywallPlacementConfig(showTipTextPaywall: true)]
+        )
+
+        XCTAssertTrue(config.jsonString.contains("ShowTipTextPaywall"))
+        XCTAssertFalse(config.jsonString.contains("show_tip_text_paywall"))
+    }
+
     func testPlacementInheritsShowTipTextWhenNotSetPerPlacement() throws {
         let json = Data(#"""
         {"ShowTipTextPaywall": true, "PaywallConfig": {"onboarding": {"enable": true}}}

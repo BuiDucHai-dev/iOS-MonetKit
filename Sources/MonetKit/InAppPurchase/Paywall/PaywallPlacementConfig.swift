@@ -2,17 +2,10 @@
 //  PaywallPlacementConfig.swift
 //  MonetKit
 //
-//  Display configuration for one paywall placement (which UI shape, which
-//  variant, and which products to sell). Decoded from the "PaywallConfig"
-//  section of the `iap_config` Remote Config payload.
-//
-//  `ids` falls back to `MonetConfig.defaultProductIDs` whenever Remote Config
-//  does not supply a list, so set that before the first decode.
-//
 
 import Foundation
 
-public struct PaywallPlacementConfig: Codable, Equatable {
+public struct PaywallPlacementConfig: Codable, Equatable, Sendable {
     public var enable: Bool = true
     public var type: String = "fullscreen"
     public var variant: Int = 1
@@ -31,7 +24,7 @@ public struct PaywallPlacementConfig: Codable, Equatable {
         case variant
         case ids
         case defaultSelection = "default_selection"
-        case showTipTextPaywall = "show_tip_text_paywall"
+        case showTipTextPaywall = "ShowTipTextPaywall"
     }
 
     public init(
@@ -66,10 +59,10 @@ public struct PaywallPlacementConfig: Codable, Equatable {
         }
 
         let dynamicContainer = try decoder.container(keyedBy: DynamicCodingKey.self)
-        if let key = DynamicCodingKey(stringValue: "show_tip_text_paywall"),
+        if let key = DynamicCodingKey(stringValue: "ShowTipTextPaywall"),
            let val = try dynamicContainer.decodeIfPresent(Bool.self, forKey: key) {
             self.rawShowTipTextPaywall = val
-        } else if let key = DynamicCodingKey(stringValue: "ShowTipTextPaywall"),
+        } else if let key = DynamicCodingKey(stringValue: "show_tip_text_paywall"),
                   let val = try dynamicContainer.decodeIfPresent(Bool.self, forKey: key) {
             self.rawShowTipTextPaywall = val
         } else if let key = DynamicCodingKey(stringValue: "showTipTextPaywall"),
