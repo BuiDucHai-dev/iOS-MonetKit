@@ -5,22 +5,36 @@
 
 import Foundation
 
-public struct AdRemoteConfig {
-    /// Remote Config key mặc định chứa danh sách cấu hình Ad Placements
-    public static var defaultAdConfigKey: String = "ad_placements_config"
+/// Danh mục vị trí quảng cáo lấy từ Firebase Remote Config (key: `MonetConfig.adConfigKey`).
+///
+/// Payload là một mảng `AdUnit`, khai thẳng được trên console:
+///
+///     [
+///       { "placement": "splash_open", "format": "appOpen",      "adUnitID": "ca-app-pub-.../..." },
+///       { "placement": "home_inter",  "format": "interstitial", "adUnitID": "ca-app-pub-.../..." },
+///       { "placement": "home_banner", "format": "banner",       "adUnitID": "ca-app-pub-.../...", "enable": false }
+///     ]
+public enum AdRemoteConfig {
 
-    /// Tải cấu hình Placements từ Remote Config và cập nhật trực tiếp vào AdEngine
-    /// - Parameter key: Remote Config key (mặc định là "ad_placements_config")
+    /// Danh mục hiện hành. Thiếu key hoặc JSON sai thì trả mảng rỗng — không vị trí nào
+    /// được cấu hình, nên cũng không quảng cáo nào chạy.
+    public static var current: [AdUnit] {
+        RemoteConfigService.decode([AdUnit].self, for: MonetConfig.adConfigKey) ?? []
+    }
+
+    /// Nạp danh mục từ Remote Config và đẩy thẳng vào ``MonetAds``.
     @MainActor
     @discardableResult
-    public static func loadAndApply(forKey key: String = defaultAdConfigKey) -> [AdPlacement] {
-        guard let placements = RemoteConfigService.decode([AdPlacement].self, for: key) else {
-            print("[AdRemoteConfig] Không thể decode AdPlacement từ Remote Config key '\(key)'")
-            return []
-        }
-        
-        AdEngine.shared.configure(placements: placements)
-        print("[AdRemoteConfig] Đã cập nhật thành công \(placements.count) placements từ Remote Config.")
-        return placements
+    public static func loadAndApply() -> [AdUnit] {
+        let units = current
+        MonetAds.shared.configure(units: units)
+        return units
+    }
+
+    /// JSON để đăng ký default nội bộ cho `RemoteConfigService.configure(defaults:)`,
+    /// cho app có danh mục dùng tạm trước lần fetch đầu tiên.
+    public static func jsonString(for units: [AdUnit]) -> String {
+        guard let data = try? JSONEncoder().encode(units) else { return "[]" }
+        return String(decoding: data, as: UTF8.self)
     }
 }
