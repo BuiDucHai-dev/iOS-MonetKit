@@ -24,9 +24,6 @@ public enum MonetConfig {
     /// Remote Config key holding the IAP catalog & paywall payload.
     nonisolated(unsafe) public static var iapConfigKey: String = "iap_config"
 
-    /// Placement name used when a specific placement has no entry in `PaywallConfig`.
-    nonisolated(unsafe) public static var defaultPlacementKey: String = "default"
-
     /// Remote Config key acting as the global paywall kill-switch.
     /// When the key is absent from Remote Config, paywalls are treated as ENABLED —
     /// forgetting to publish the flag must never silently kill monetization.

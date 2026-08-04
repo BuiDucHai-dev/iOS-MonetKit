@@ -69,16 +69,14 @@ public struct IAPRemoteConfig: Codable, Equatable, Sendable {
         return (MonetConfig.defaultProductIDs + allProduct).filter { seen.insert($0).inserted }
     }
 
-    /// Configuration for one placement, falling back to the "default" placement
-    /// and finally to a stock `PaywallPlacementConfig`.
+    /// Configuration for one placement.
+    ///
+    /// Placement không khai trong `PaywallConfig` thì **tắt** tại đúng vị trí đó —
+    /// không rơi về entry nào khác. Muốn mở chỗ nào thì khai chỗ đó, để không có
+    /// paywall nào tự mọc ra ở một vị trí chưa ai cấu hình.
     public func config(for placement: String) -> PaywallPlacementConfig {
-        var baseConfig: PaywallPlacementConfig
-        if let config = paywallConfig[placement] {
-            baseConfig = config
-        } else if let defaultConfig = paywallConfig[MonetConfig.defaultPlacementKey] {
-            baseConfig = defaultConfig
-        } else {
-            baseConfig = PaywallPlacementConfig()
+        guard var baseConfig = paywallConfig[placement] else {
+            return PaywallPlacementConfig(enable: false)
         }
 
         if baseConfig.rawShowTipTextPaywall == nil {

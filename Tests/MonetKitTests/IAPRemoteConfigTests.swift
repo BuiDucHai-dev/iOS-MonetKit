@@ -32,17 +32,24 @@ final class IAPRemoteConfigTests: XCTestCase {
         )
     }
 
-    func testPlacementFallsBackToDefaultPlacement() throws {
+    func testUnconfiguredPlacementIsOff() throws {
         let json = Data(#"""
-        {"PaywallConfig": {"default": {"enable": false, "type": "dialog", "variant": 3}}}
+        {"PaywallConfig": {"default": {"enable": true, "type": "dialog", "variant": 3},
+                           "settings": {"enable": true}}}
         """#.utf8)
 
         let config = try JSONDecoder().decode(IAPRemoteConfig.self, from: json)
-        let placement = config.config(for: "not_configured")
 
-        XCTAssertFalse(placement.enable)
-        XCTAssertEqual(placement.paywallType, .dialog)
-        XCTAssertEqual(placement.variant, 3)
+        // Không khai thì tắt — kể cả khi payload có entry "default" đang bật.
+        XCTAssertFalse(config.config(for: "not_configured").enable)
+        XCTAssertTrue(config.config(for: "settings").enable)
+    }
+
+    func testEveryPlacementIsOffWhenPayloadHasNoPaywallConfig() throws {
+        let config = try JSONDecoder().decode(IAPRemoteConfig.self, from: Data("{}".utf8))
+
+        XCTAssertFalse(config.config(for: "onboarding").enable)
+        XCTAssertFalse(IAPRemoteConfig.fallback.config(for: "splash").enable)
     }
 
     func testPlacementLevelPascalCaseTipTextKeyOverridesGlobal() throws {

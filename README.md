@@ -59,7 +59,6 @@ init() {
     MonetConfig.defaultProductIDs   = StoreProducts.all
     MonetConfig.entitlementKey      = "is_purchased"   // key UserDefaults sẵn có của app
     MonetConfig.iapConfigKey        = "iap_config"
-    MonetConfig.defaultPlacementKey = "default"
 }
 ```
 
@@ -117,7 +116,7 @@ await PaywallManager.shared.show("settings")             // chờ tới lúc đ�
 | Kiểm | Trượt thì |
 |---|---|
 | User đã premium | Không mở |
-| `enable: false` ở placement (hoặc entry `"default"` mà nó rơi về) | Không mở |
+| Placement không khai trong `PaywallConfig`, hoặc khai `enable: false` | Không mở |
 | Chồng lớp: chỉ đè lên được paywall level thấp hơn hẳn, tối đa `maxDepth` | Không mở |
 
 `ids` rỗng thì lấy toàn bộ catalog; `default_selection` trỏ quá cuối danh sách thì về 0.
@@ -192,8 +191,11 @@ hưởng giá trị chung.
 
 Decode rất khoan dung: thiếu field nào thì rơi về mặc định, `default_selection`
 nhận cả số lẫn chuỗi, `ShowTipTextPaywall` nhận cả 3 kiểu viết
-(PascalCase / snake_case / camelCase). Placement không khai trong `PaywallConfig`
-sẽ rơi về entry `"default"`.
+(PascalCase / snake_case / camelCase).
+
+**Placement không khai trong `PaywallConfig` thì tắt tại đúng vị trí đó** — không
+rơi về entry nào khác. Muốn mở chỗ nào thì khai chỗ đó. Hệ quả: chưa fetch được
+`iap_config` (offline, hoặc lần chạy đầu chưa kịp fetch) thì **mọi paywall đều tắt**.
 
 ## Nguyên tắc thêm code vào package
 
