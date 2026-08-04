@@ -3,71 +3,94 @@
 //  MonetKit
 //
 
-import SwiftUI
+import Foundation
+import Combine
 
+/// Giữ vòng đời onboarding: trang đang mở và bước paywall ở cuối.
+/// Tách hẳn khỏi giao diện — app tự vẽ.
 @MainActor
 public final class OnboardingViewModel: ObservableObject {
-    @Published public var currentPageIndex: Int = 0
-    @Published public private(set) var isCompleted: Bool
-    
-    public let pages: [OnboardingPage]
+    @Published public private(set) var currentPage: Int
+
+    /// Bật lên đúng một lần, sau khi paywall (nếu có) đã đóng.
+    @Published public private(set) var isFinished = false
+
     public let config: OnboardingFlowConfig
 
-    public init(pages: [OnboardingPage], config: OnboardingFlowConfig = OnboardingFlowConfig()) {
-        self.pages = pages
+    private var didFinish = false
+
+    /// Khoảng lặng để animation đóng paywall chạy hết trước khi app đổi màn.
+    private static let paywallDismissSettleNanoseconds: UInt64 = 1000 * 1_000_000
+
+    public init(config: OnboardingFlowConfig = OnboardingFlowConfig()) {
         self.config = config
-        self.isCompleted = UserDefaults.standard.bool(forKey: config.completionUserDefaultsKey)
+        self.currentPage = 0
     }
 
-    public var currentPage: OnboardingPage? {
-        guard currentPageIndex >= 0 && currentPageIndex < pages.count else { return nil }
-        return pages[currentPageIndex]
+    public var isFirstPage: Bool { currentPage <= 0 }
+
+    public var isLastPage: Bool { currentPage >= config.totalPage - 1 }
+
+    /// Bó gọn state + hành vi để đưa xuống view của app.
+    public var context: OnboardingContext {
+        OnboardingContext(
+            currentPage: currentPage,
+            totalPage: config.totalPage,
+            next: { [weak self] in self?.next() },
+            previous: { [weak self] in self?.previous() },
+            skip: { [weak self] in self?.skip() }
+        )
     }
 
-    public var isLastPage: Bool {
-        return currentPageIndex == pages.count - 1
-    }
-
-    public func nextPage() {
-        if isLastPage {
-            completeOnboarding()
-        } else {
-            currentPageIndex += 1
+    /// Sang trang sau; đang ở trang cuối thì kết thúc onboarding.
+    public func next() {
+        guard !isLastPage else {
+            finish()
+            return
         }
+        currentPage += 1
     }
 
-    public func previousPage() {
-        if currentPageIndex > 0 {
-            currentPageIndex -= 1
-        }
+    /// Lùi một trang; đang ở trang đầu thì không làm gì.
+    public func previous() {
+        guard !isFirstPage else { return }
+        currentPage -= 1
     }
 
+    /// Nhảy thẳng tới một trang. Ngoài phạm vi thì bỏ qua.
+    public func go(to page: Int) {
+        guard page >= 0, page < config.totalPage else { return }
+        currentPage = page
+    }
+
+    /// Bỏ qua phần còn lại, kết thúc onboarding ngay.
     public func skip() {
-        completeOnboarding()
+        finish()
     }
 
-    /// Đánh dấu hoàn tất onboarding. Nếu `config.autoPresentPaywallOnCompletion` bật,
-    /// paywall được mở trước và chỉ khi nó đóng thì onboarding mới coi là xong —
-    /// app không cần tự gọi paywall ở đây nữa.
-    public func completeOnboarding() {
-        UserDefaults.standard.set(true, forKey: config.completionUserDefaultsKey)
+    /// Mở paywall của onboarding (nếu có khai) rồi mới báo xong.
+    /// Chỉ chạy đúng một lần — `next` ở trang cuối và `skip` cùng nổ cũng không
+    /// mở được hai paywall.
+    private func finish() {
+        guard !didFinish else { return }
+        didFinish = true
 
-        guard config.autoPresentPaywallOnCompletion else {
-            isCompleted = true
+        // Không khai paywall thì chẳng có animation nào phải chờ, xong luôn.
+        guard !config.paywallPlacement.isEmpty else {
+            isFinished = true
             return
         }
 
         Task {
-            // `show` luôn trả về (kể cả khi bị từ chối hay không có host),
-            // nên onboarding không bao giờ kẹt ở đây.
-            await PaywallManager.shared.show(config.paywallPlacementID)
-            isCompleted = true
-        }
-    }
+            // `show` luôn trả về (kể cả khi bị chặn hay chưa gắn host), nên
+            // onboarding không bao giờ kẹt ở đây.
+            await PaywallManager.shared.show(config.paywallPlacement)
 
-    public func resetOnboarding() {
-        UserDefaults.standard.set(false, forKey: config.completionUserDefaultsKey)
-        currentPageIndex = 0
-        isCompleted = false
+            // `show` trả về ngay lúc paywall *bắt đầu* đóng. Đổi màn ngay đó thì
+            // animation đóng paywall và animation chuyển màn chồng lên nhau.
+            try? await Task.sleep(nanoseconds: Self.paywallDismissSettleNanoseconds)
+
+            isFinished = true
+        }
     }
 }

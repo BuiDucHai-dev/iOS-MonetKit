@@ -5,30 +5,24 @@
 
 import Foundation
 
+/// Onboarding chạy: lật trang trong phạm vi `totalPage` → paywall (nếu có khai)
+/// → báo xong. Giao diện từng trang là của app.
+///
+/// Trang đang mở không khai ở đây — kit luôn bắt đầu từ trang 0 rồi trả số trang
+/// hiện tại ngược lên cho view qua `OnboardingContext`.
 public struct OnboardingFlowConfig: Sendable {
-    /// Cho phép hiển thị nút Skip để bỏ qua Onboarding
-    public var allowSkip: Bool
-    
-    /// Tự mở paywall `paywallPlacementID` khi onboarding xong, và chỉ coi là hoàn tất
-    /// sau khi paywall đóng. Mặc định **tắt**: app nào đang tự gọi paywall ở cuối
-    /// onboarding mà bật cái này sẽ mở hai lần.
-    public var autoPresentPaywallOnCompletion: Bool
+    /// Tổng số trang.
+    public var totalPage: Int
 
-    /// Placement ID của Paywall (ví dụ: "onboarding_paywall")
-    public var paywallPlacementID: String
-    
-    /// Key trong UserDefaults lưu trạng thái hoàn thành Onboarding
-    public var completionUserDefaultsKey: String
+    /// Placement paywall mở khi onboarding xong, trước khi gọi `onFinish`.
+    /// Chuỗi rỗng = không mở paywall.
+    public var paywallPlacement: String
 
     public init(
-        allowSkip: Bool = true,
-        autoPresentPaywallOnCompletion: Bool = false,
-        paywallPlacementID: String = "onboarding",
-        completionUserDefaultsKey: String = "has_completed_onboarding"
+        totalPage: Int = 1,
+        paywallPlacement: String = "onboarding"
     ) {
-        self.allowSkip = allowSkip
-        self.autoPresentPaywallOnCompletion = autoPresentPaywallOnCompletion
-        self.paywallPlacementID = paywallPlacementID
-        self.completionUserDefaultsKey = completionUserDefaultsKey
+        self.totalPage = totalPage
+        self.paywallPlacement = paywallPlacement
     }
 }

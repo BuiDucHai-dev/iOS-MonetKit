@@ -5,99 +5,60 @@
 
 import SwiftUI
 
-/// Màn hình Onboarding mẫu dựng sẵn (Built-in Template) của MonetKit.
-/// Hỗ trợ swipe giữa các trang, Page Control (dấu chấm), nút Continue / Start và nút Skip.
-public struct MonetOnboardingView<MainContent: View>: View {
+/// Vỏ bọc màn Onboarding: MonetKit giữ trang đang mở và bước paywall ở cuối;
+/// app tự vẽ 100% giao diện của mình.
+///
+/// `content` nhận `OnboardingContext`: `currentPage` / `totalPage` để vẽ nội dung
+/// và page control, `next` / `previous` / `skip` để điều khiển.
+/// `onFinish` được gọi đúng một lần, sau khi paywall của onboarding đã đóng — đây
+/// là lúc app lưu cờ đã onboarding và chuyển màn.
+///
+/// Variant là chuyện của app: chọn thiết kế **trước** khi dựng view này.
+///
+///     MonetOnboardingView(config: .init(totalPage: 3)) {
+///         appState.didCompleteOnboarding = true
+///     } content: { ctx in
+///         MyOnboardingPage(index: ctx.currentPage, total: ctx.totalPage)
+///             .overlay(alignment: .bottom) {
+///                 Button(ctx.isLastPage ? "Start" : "Next", action: ctx.next)
+///             }
+///     }
+///
+public struct MonetOnboardingView<Content: View>: View {
     @StateObject private var viewModel: OnboardingViewModel
-    private let accentColor: Color
-    private let mainContent: () -> MainContent
 
+    private let onFinish: () -> Void
+    private let content: (OnboardingContext) -> Content
+
+    /// Tạo onboarding với cấu hình flow mặc định hoặc tuỳ chỉnh.
+    @MainActor
+    public init(
+        config: OnboardingFlowConfig = OnboardingFlowConfig(),
+        onFinish: @escaping () -> Void,
+        @ViewBuilder content: @escaping (OnboardingContext) -> Content
+    ) {
+        self.init(
+            viewModel: OnboardingViewModel(config: config),
+            onFinish: onFinish,
+            content: content
+        )
+    }
+
+    /// Tạo onboarding với một `OnboardingViewModel` do app tự dựng (để test hoặc chia sẻ state).
     public init(
         viewModel: OnboardingViewModel,
-        accentColor: Color = .blue,
-        @ViewBuilder mainContent: @escaping () -> MainContent
+        onFinish: @escaping () -> Void,
+        @ViewBuilder content: @escaping (OnboardingContext) -> Content
     ) {
         _viewModel = StateObject(wrappedValue: viewModel)
-        self.accentColor = accentColor
-        self.mainContent = mainContent
+        self.onFinish = onFinish
+        self.content = content
     }
 
     public var body: some View {
-        Group {
-            if viewModel.isCompleted {
-                mainContent()
-            } else {
-                VStack(spacing: 0) {
-                    // Header / Skip Button
-                    HStack {
-                        Spacer()
-                        if viewModel.config.allowSkip && !viewModel.isLastPage {
-                            Button("Skip") {
-                                viewModel.skip()
-                            }
-                            .foregroundColor(.secondary)
-                            .padding()
-                        }
-                    }
-                    .frame(height: 44)
-
-                    // Page Carousel
-                    TabView(selection: $viewModel.currentPageIndex) {
-                        ForEach(0..<viewModel.pages.count, id: \.self) { index in
-                            let page = viewModel.pages[index]
-                            VStack(spacing: 24) {
-                                Spacer()
-
-                                if let imageName = page.imageName, !imageName.isEmpty {
-                                    Image(imageName)
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(maxHeight: 250)
-                                } else if let sysName = page.systemImageName {
-                                    Image(systemName: sysName)
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(width: 100, height: 100)
-                                        .foregroundColor(accentColor)
-                                }
-
-                                VStack(spacing: 12) {
-                                    Text(page.title)
-                                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                                        .multilineTextAlignment(.center)
-
-                                    if let subtitle = page.subtitle {
-                                        Text(subtitle)
-                                            .font(.body)
-                                            .foregroundColor(.secondary)
-                                            .multilineTextAlignment(.center)
-                                            .padding(.horizontal, 32)
-                                    }
-                                }
-
-                                Spacer()
-                            }
-                            .tag(index)
-                        }
-                    }
-                    .tabViewStyle(PageTabViewStyle(indexDisplayMode: .always))
-
-                    // Bottom Navigation Button
-                    Button(action: {
-                        viewModel.nextPage()
-                    }) {
-                        Text(viewModel.isLastPage ? "Get Started" : "Continue")
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 52)
-                            .background(accentColor)
-                            .cornerRadius(14)
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-                }
+        content(viewModel.context)
+            .onChange(of: viewModel.isFinished) { _, finished in
+                if finished { onFinish() }
             }
-        }
     }
 }
