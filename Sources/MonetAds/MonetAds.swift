@@ -1,0 +1,188 @@
+//
+//  MonetAds.swift
+//  MonetKit
+//
+
+import Foundation
+import MonetKit
+import GoogleMobileAds
+
+/// Cửa vào của tầng quảng cáo: khởi động SDK, giữ danh mục `AdUnit`, và phát ra
+/// manager tương ứng cho từng placement.
+///
+///     await MonetAds.shared.start()
+///     AdRemoteConfig.loadAndApply()
+///
+///     await MonetAds.shared.interstitial("home_inter")?.load()
+///     await MonetAds.shared.interstitial("home_inter")?.show()
+///
+/// Placement chưa khai trong cấu hình, hoặc khai sai format, thì trả `nil` — cùng quy ước
+/// với paywall: chỗ nào chưa ai cấu hình thì không có quảng cáo nào tự mọc ra.
+@MainActor
+@Observable
+public final class MonetAds {
+
+    public static let shared = MonetAds()
+
+    private init() {
+        observePremium()
+    }
+
+    public private(set) var isStarted = false
+
+    /// Danh mục vị trí quảng cáo, khoá theo `placement`.
+    public private(set) var units: [String: AdUnit] = [:]
+
+    /// User đã mua premium thì không phát manager nào nữa — cùng quy ước với
+    /// `PaywallManager`, nơi premium cũng chặn ngay từ đầu.
+    ///
+    /// Đặt `false` cho app nào bán premium **không** kèm gỡ quảng cáo.
+    public var respectsPremium: Bool = true {
+        didSet {
+            guard oldValue != respectsPremium else { return }
+            discardAllIfSuppressed()
+        }
+    }
+
+    /// Quảng cáo đang bị chặn vì user là premium.
+    public var isSuppressedByPremium: Bool {
+        respectsPremium && StoreKitManager.shared.isPremium
+    }
+
+    @ObservationIgnored private var interstitials: [String: InterstitialAdManager] = [:]
+    @ObservationIgnored private var appOpens: [String: AppOpenAdManager] = [:]
+    @ObservationIgnored private var rewardeds: [String: RewardedAdManager] = [:]
+    @ObservationIgnored private var banners: [String: BannerAdManager] = [:]
+    @ObservationIgnored private var natives: [String: NativeAdManager] = [:]
+
+    // MARK: - Khởi động
+
+    /// Khởi động Google Mobile Ads SDK. Gọi một lần lúc launch, càng sớm càng tốt.
+    /// Gọi lại nhiều lần là no-op.
+    public func start() async {
+        guard !isStarted else { return }
+        _ = await MobileAds.shared.start()
+        isStarted = true
+    }
+
+    // MARK: - Danh mục
+
+    /// Nạp hoặc cập nhật danh mục vị trí quảng cáo.
+    ///
+    /// Vị trí nào có bất kỳ thay đổi nào (danh sách id, timeout, chu kỳ nạp lại, cờ bật)
+    /// thì manager cũ bị bỏ, lần gọi sau dựng manager mới theo cấu hình mới.
+    public func configure(units newUnits: [AdUnit]) {
+        for unit in newUnits {
+            if let existing = units[unit.placement], existing != unit {
+                invalidateManagers(for: unit.placement)
+            }
+            units[unit.placement] = unit
+        }
+    }
+
+    public func unit(for placement: String) -> AdUnit? {
+        units[placement]
+    }
+
+    private func invalidateManagers(for placement: String) {
+        interstitials[placement] = nil
+        appOpens[placement] = nil
+        rewardeds[placement] = nil
+        banners[placement] = nil
+        natives[placement] = nil
+    }
+
+    /// Nhả ad đang giữ ở một vị trí trước khi bỏ manager.
+    private func discardManagers(for placement: String) {
+        interstitials[placement]?.discard()
+        appOpens[placement]?.discard()
+        rewardeds[placement]?.discard()
+        banners[placement]?.discard()
+        natives[placement]?.discard()
+    }
+
+    /// Cấu hình dùng được cho placement này, đúng format yêu cầu. `nil` nếu user đã
+    /// premium, hoặc placement chưa khai, bị tắt, không có id nào, hoặc khai nhầm loại.
+    private func usableUnit(_ placement: String, _ format: MonetAdFormat) -> AdUnit? {
+        guard !isSuppressedByPremium else { return nil }
+        guard let unit = units[placement], unit.format == format, unit.isUsable else { return nil }
+        return unit
+    }
+
+    // MARK: - Premium
+
+    /// Theo dõi `StoreKitManager.isPremium` để gỡ quảng cáo ngay lúc mua xong, không đợi
+    /// tới lần vào màn kế tiếp. `withObservationTracking` chỉ bắn đúng một lần nên phải
+    /// tự đăng ký lại sau mỗi thay đổi.
+    private func observePremium() {
+        withObservationTracking {
+            _ = StoreKitManager.shared.isPremium
+        } onChange: {
+            Task { @MainActor [weak self] in
+                self?.discardAllIfSuppressed()
+                self?.observePremium()
+            }
+        }
+    }
+
+    /// Vừa thành premium: bỏ hết ad đang giữ và gỡ manager khỏi cache, để không còn
+    /// ad nào nằm chờ trong bộ nhớ. Nơi nào còn giữ tham chiếu manager cũ thì lần hỏi
+    /// `MonetAds` kế tiếp sẽ nhận `nil` — quy ước là hỏi lại kit mỗi lần cần quảng cáo.
+    private func discardAllIfSuppressed() {
+        guard isSuppressedByPremium else { return }
+
+        interstitials.values.forEach { $0.discard() }
+        appOpens.values.forEach { $0.discard() }
+        rewardeds.values.forEach { $0.discard() }
+        banners.values.forEach { $0.discard() }
+        natives.values.forEach { $0.discard() }
+
+        interstitials = [:]
+        appOpens = [:]
+        rewardeds = [:]
+        banners = [:]
+        natives = [:]
+    }
+
+    // MARK: - Manager theo placement
+
+    public func interstitial(_ placement: String) -> InterstitialAdManager? {
+        guard let unit = usableUnit(placement, .interstitial) else { return nil }
+        if let existing = interstitials[placement] { return existing }
+        let manager = InterstitialAdManager(unit: unit)
+        interstitials[placement] = manager
+        return manager
+    }
+
+    public func appOpen(_ placement: String) -> AppOpenAdManager? {
+        guard let unit = usableUnit(placement, .appOpen) else { return nil }
+        if let existing = appOpens[placement] { return existing }
+        let manager = AppOpenAdManager(unit: unit)
+        appOpens[placement] = manager
+        return manager
+    }
+
+    public func rewarded(_ placement: String) -> RewardedAdManager? {
+        guard let unit = usableUnit(placement, .rewarded) else { return nil }
+        if let existing = rewardeds[placement] { return existing }
+        let manager = RewardedAdManager(unit: unit)
+        rewardeds[placement] = manager
+        return manager
+    }
+
+    public func banner(_ placement: String) -> BannerAdManager? {
+        guard let unit = usableUnit(placement, .banner) else { return nil }
+        if let existing = banners[placement] { return existing }
+        let manager = BannerAdManager(unit: unit)
+        banners[placement] = manager
+        return manager
+    }
+
+    public func native(_ placement: String) -> NativeAdManager? {
+        guard let unit = usableUnit(placement, .native) else { return nil }
+        if let existing = natives[placement] { return existing }
+        let manager = NativeAdManager(unit: unit)
+        natives[placement] = manager
+        return manager
+    }
+}

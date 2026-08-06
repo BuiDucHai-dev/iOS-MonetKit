@@ -6,7 +6,7 @@
 import UIKit
 import GoogleMobileAds
 
-/// Quản lý rewarded ad cho **một** ad unit.
+/// Quản lý rewarded ad cho **một** vị trí, có thể gồm nhiều ad unit id.
 ///
 /// Điểm khác hai loại toàn màn hình còn lại: người dùng đóng ad **không** đồng nghĩa
 /// với việc được thưởng. Phần thưởng chỉ có khi SDK gọi `userDidEarnRewardHandler`,
@@ -14,14 +14,17 @@ import GoogleMobileAds
 /// trước khi cộng thưởng:
 ///
 ///     let result = await rewarded.show()
-///     if let reward = result.reward {
-///         grant(amount: reward.amount)
-///     }
+///     guard let reward = result.reward else { return }   // hết timeout hoặc user bỏ ngang
+///     grant(amount: reward.amount)
+///
+/// Đây cũng là loại hay dùng để mở khoá tính năng, nên nhớ: `.notReady` (hết timeout,
+/// không nạp được ad) thì **không** được mở khoá.
 @MainActor
 @Observable
 public final class RewardedAdManager {
 
-    public let adUnitID: String
+    public let placement: String
+    public let adUnitIDs: [String]
 
     public var autoReloadAfterShow: Bool = true
 
@@ -29,9 +32,13 @@ public final class RewardedAdManager {
 
     private let core: FullScreenAdCore
 
-    public init(adUnitID: String) {
-        self.adUnitID = adUnitID
-        self.core = FullScreenAdCore { proxy in
+    public init(unit: AdUnit) {
+        self.placement = unit.placement
+        self.adUnitIDs = unit.usableAdUnitIDs
+        self.core = FullScreenAdCore(
+            adUnitIDs: unit.usableAdUnitIDs,
+            timeout: unit.resolvedTimeout
+        ) { adUnitID, proxy in
             let ad = try await RewardedAd.load(with: adUnitID, request: Request())
             ad.fullScreenContentDelegate = proxy
             return PreparedFullScreenAd(ad: ad) { viewController, reportReward in
@@ -50,14 +57,29 @@ public final class RewardedAdManager {
 
     public var isReady: Bool { core.isReady }
 
+    public var isLoading: Bool { core.isLoading }
+
+    public var loadedAdUnitID: String? { core.loadedAdUnitID }
+
     @discardableResult
     public func load() async -> Bool {
         await core.load()
     }
 
-    /// Show rồi chờ đóng. Đọc `result.reward` để biết có được thưởng hay không.
+    /// Nạp nếu cần rồi show, chờ tối đa `timeoutSeconds` của vị trí.
+    /// Đọc `result.reward` để biết có được thưởng hay không.
     @discardableResult
     public func show(from viewController: UIViewController? = nil) async -> AdShowResult {
+        let result = await core.showWhenReady(from: viewController)
+        if autoReloadAfterShow, result.didShow {
+            Task { await load() }
+        }
+        return result
+    }
+
+    /// Chỉ show khi ad đã nằm sẵn, không chờ nạp một giây nào.
+    @discardableResult
+    public func showIfReady(from viewController: UIViewController? = nil) async -> AdShowResult {
         let result = await core.show(from: viewController)
         if autoReloadAfterShow, result.didShow {
             Task { await load() }

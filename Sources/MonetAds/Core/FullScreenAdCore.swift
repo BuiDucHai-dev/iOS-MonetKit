@@ -4,6 +4,7 @@
 //
 
 import UIKit
+import MonetKit
 import GoogleMobileAds
 
 /// Một ad toàn màn hình đã load xong, kèm luôn cách present chính nó.
@@ -18,20 +19,30 @@ struct PreparedFullScreenAd {
     let present: (_ viewController: UIViewController, _ reportReward: @escaping (MonetAdReward) -> Void) -> Void
 }
 
-/// Phần chung của ba loại quảng cáo toàn màn hình: giữ ad, chống load trùng,
-/// theo dõi hết hạn, và biến vòng đời delegate thành một lời gọi `await` duy nhất.
+/// Phần chung của ba loại quảng cáo toàn màn hình: chạy thác nước ad unit id, giữ ad
+/// đã nạp, chống nạp trùng, theo dõi hết hạn, và biến vòng đời delegate thành một lời
+/// gọi `await` duy nhất.
 ///
 /// Đây là chỗ để đúng một lần cái logic mà interstitial, app open và rewarded đều cần —
-/// ba manager bên ngoài chỉ còn phần khác nhau thật sự là cách load và cách present.
+/// ba manager bên ngoài chỉ còn phần khác nhau thật sự là cách nạp và cách present.
 @MainActor
 final class FullScreenAdCore {
 
-    typealias Load = (_ delegate: FullScreenAdDelegateProxy) async throws -> PreparedFullScreenAd
+    typealias Load = (
+        _ adUnitID: String,
+        _ delegate: FullScreenAdDelegateProxy
+    ) async throws -> PreparedFullScreenAd
 
     private let loadAd: Load
     private let proxy = FullScreenAdDelegateProxy()
 
-    /// Thời hạn dùng của ad sau khi load. `nil` là không hết hạn.
+    /// Thác nước ad unit id, thử lần lượt tới khi có một cái nạp được.
+    let adUnitIDs: [String]
+
+    /// Trần thời gian chờ nạp. Hết giờ thì nơi gọi đi tiếp, còn lần nạp vẫn chạy nốt.
+    let timeout: TimeInterval
+
+    /// Thời hạn dùng của ad sau khi nạp. `nil` là không hết hạn.
     private let validity: TimeInterval?
 
     private var prepared: PreparedFullScreenAd?
@@ -39,6 +50,9 @@ final class FullScreenAdCore {
     private var loadTask: Task<Bool, Never>?
     private var showContinuation: CheckedContinuation<AdShowResult, Never>?
     private var rewardOfCurrentShow: MonetAdReward?
+
+    /// Id đã nạp được ad ở lần gần nhất — để biết thác nước dừng ở đâu.
+    private(set) var loadedAdUnitID: String?
 
     private(set) var state: AdLoadState = .idle {
         didSet {
@@ -50,29 +64,45 @@ final class FullScreenAdCore {
     /// Manager bên ngoài gắn vào để mirror state ra ngoài cho SwiftUI.
     var onStateChange: ((AdLoadState) -> Void)?
 
-    init(validity: TimeInterval? = nil, load: @escaping Load) {
+    init(
+        adUnitIDs: [String],
+        timeout: TimeInterval,
+        validity: TimeInterval? = nil,
+        load: @escaping Load
+    ) {
+        self.adUnitIDs = adUnitIDs
+        self.timeout = timeout
         self.validity = validity
         self.loadAd = load
     }
 
     // MARK: - Trạng thái
 
+    /// Có ad dùng được ngay, chưa hết hạn.
     var isReady: Bool {
         guard prepared != nil else { return false }
         guard let validity, let loadedAt else { return true }
         return Date().timeIntervalSince(loadedAt) < validity
     }
 
+    /// Đang có một lần nạp chạy dở.
+    var isLoading: Bool { loadTask != nil }
+
     /// Bỏ ad đang giữ. Dùng khi ad hết hạn hoặc khi app muốn nạp lại từ đầu.
     func discard() {
         prepared = nil
         loadedAt = nil
+        loadedAdUnitID = nil
         if state == .ready { state = .idle }
     }
 
     // MARK: - Load
 
-    /// Nạp ad. Gọi nhiều lần cùng lúc thì tất cả cùng chờ một lần nạp, không bắn nhiều request.
+    /// Nạp ad, chờ tối đa `timeout`.
+    ///
+    /// Đã có ad sẵn thì trả `true` ngay, không gọi lại SDK. Đang nạp dở thì cùng chờ lần
+    /// nạp đó chứ không bắn thêm request. Hết giờ thì trả `false` nhưng lần nạp **vẫn
+    /// chạy tiếp** — ad về muộn vẫn nằm sẵn cho lần sau.
     @discardableResult
     func load() async -> Bool {
         if isReady { return true }
@@ -80,35 +110,69 @@ final class FullScreenAdCore {
         // Có ad nhưng đã hết hạn: bỏ đi rồi nạp lại.
         if prepared != nil { discard() }
 
-        if let loadTask { return await loadTask.value }
-
-        state = .loading
-        let task = Task { @MainActor [loadAd, proxy] () -> Bool in
-            do {
-                let result = try await loadAd(proxy)
-                self.prepared = result
-                self.loadedAt = Date()
-                self.state = .ready
-                return true
-            } catch {
-                self.prepared = nil
-                self.loadedAt = nil
-                self.state = .failed(error.localizedDescription)
-                return false
+        if let loadTask {
+            return await withAdTimeout(seconds: timeout, fallback: false) {
+                await loadTask.value
             }
         }
+
+        state = .loading
+        let task = Task { @MainActor [weak self] () -> Bool in
+            guard let self else { return false }
+            return await self.runWaterfall()
+        }
         loadTask = task
-        let success = await task.value
-        loadTask = nil
-        return success
+
+        return await withAdTimeout(seconds: timeout, fallback: false) {
+            await task.value
+        }
+    }
+
+    /// Thử từng ad unit id theo đúng thứ tự khai, dừng ở id đầu tiên nạp được.
+    /// Hỏng hết thì `state` mang lỗi của lần thử cuối.
+    private func runWaterfall() async -> Bool {
+        defer { loadTask = nil }
+
+        var lastError: String?
+
+        for adUnitID in adUnitIDs {
+            do {
+                let result = try await loadAd(adUnitID, proxy)
+                prepared = result
+                loadedAt = Date()
+                loadedAdUnitID = adUnitID
+                state = .ready
+                return true
+            } catch {
+                lastError = error.localizedDescription
+            }
+        }
+
+        prepared = nil
+        loadedAt = nil
+        loadedAdUnitID = nil
+        state = .failed(lastError ?? "Vị trí này không có ad unit id nào dùng được.")
+        return false
     }
 
     // MARK: - Show
 
-    /// Present ad rồi **chờ tới lúc người dùng đóng**, trả về kết quả.
+    /// Nạp nếu cần rồi show, chờ tới lúc người dùng đóng.
     ///
-    /// Ad toàn màn hình chỉ dùng được một lần, nên nó được nhả ra ngay khi bắt đầu
-    /// present — không ai show lại được cùng một instance.
+    /// Đây là API nên dùng ở hầu hết chỗ gọi: nó gộp "đợi ad tới khi hết timeout" vào
+    /// một lời gọi, và trả `.notReady` khi hết giờ mà chưa có ad — nơi gọi cứ đi tiếp.
+    func showWhenReady(from viewController: UIViewController?) async -> AdShowResult {
+        if !isReady {
+            guard await load() else { return .notReady }
+        }
+        return await show(from: viewController)
+    }
+
+    /// Present ad **đang có sẵn** rồi chờ tới lúc người dùng đóng.
+    ///
+    /// Không tự nạp: chưa có ad thì trả `.notReady` ngay. Ad toàn màn hình chỉ dùng được
+    /// một lần nên nó được nhả khỏi cache ngay khi bắt đầu present — không ai show lại
+    /// được cùng một instance.
     func show(from viewController: UIViewController?) async -> AdShowResult {
         guard isReady, let prepared else {
             // Giữ ad hết hạn lại chẳng để làm gì.
@@ -122,6 +186,7 @@ final class FullScreenAdCore {
 
         self.prepared = nil
         self.loadedAt = nil
+        self.loadedAdUnitID = nil
         self.rewardOfCurrentShow = nil
         state = .idle
 

@@ -1,7 +1,7 @@
 # MonetKit
 
-Tầng **logic monetization** dùng chung cho các app iOS: in-app purchase, remote config,
-analytics, và model cấu hình paywall. Đóng gói bằng Swift Package Manager —
+Tầng **logic monetization** dùng chung cho các app iOS: in-app purchase, quảng cáo,
+remote config, analytics, và model cấu hình paywall. Đóng gói bằng Swift Package Manager —
 vai trò giống một `module` bên Android.
 
 **Không vẽ paywall.** Việc vẽ paywall là của app; MonetKit chỉ quyết định *có mở không*
@@ -10,8 +10,21 @@ và *mở cái gì* (loại paywall, variant, sản phẩm nào), rồi tra giao
 Phần `Flows/` (Splash, Onboarding) có view SwiftUI, nhưng chúng chỉ là **vỏ chạy logic**:
 app truyền content view của mình vào và nhận callback, MonetKit không áp đặt giao diện.
 
+Package có **hai product**, app chọn cái mình cần:
+
+| Product | Gồm gì | Dependency kéo theo |
+|---|---|---|
+| `MonetKit` | IAP, Remote Config, Analytics, paywall, Splash/Onboarding | `firebase-ios-sdk` |
+| `MonetAds` | Toàn bộ tầng quảng cáo (AdMob) | `MonetKit` + `GoogleMobileAds` |
+
+Tách ra vì chỉ cần *link* GoogleMobileAds là SDK tự kiểm `GADApplicationIdentifier` lúc
+launch và raise `GADInvalidInitializationException` khi thiếu key đó — kể cả khi không ai
+gọi `MonetAds.shared.start()`. App chưa chạy quảng cáo thì chỉ thêm `MonetKit`, SDK không
+vào binary, không có gì để crash.
+
 - **Platform:** iOS 17+
-- **Dependencies:** `firebase-ios-sdk` (FirebaseAnalytics + FirebaseRemoteConfig)
+- **Dependencies:** `firebase-ios-sdk` (FirebaseAnalytics + FirebaseRemoteConfig);
+  thêm `swift-package-manager-google-mobile-ads` 13+ nếu dùng `MonetAds`
 
 ## Nội dung
 
@@ -30,6 +43,22 @@ app truyền content view của mình vào và nhận callback, MonetKit không 
 | `PaywallRequest` | Một paywall đang mở: type, variant, product ids, lựa chọn mặc định |
 | `MonetPaywallUI` | Nơi app cắm giao diện của mình vào theo `(type, variant)` |
 | `.monetPaywallHost()` | Gắn một lần ở root — màn điều hướng duy nhất trong kit |
+
+Product `MonetAds`:
+
+| Kiểu | Vai trò |
+|---|---|
+| `MonetAds` | Cửa vào tầng ads: start SDK, giữ danh mục, phát manager theo placement |
+| `AdUnit` | 1 vị trí quảng cáo: placement, format, thác nước adUnitIDs, enable, timeout, refresh |
+| `MonetAdFormat` | `.appOpen` / `.banner` / `.interstitial` / `.rewarded` / `.native` |
+| `AdRemoteConfig` | Model payload `ad_config` (mảng `AdUnit`) |
+| `AdLoadState` | `.idle` / `.loading` / `.ready` / `.failed` — bind thẳng vào SwiftUI |
+| `AdShowResult` | `.dismissed(reward:)` / `.notReady` / `.failedToPresent` |
+| `InterstitialAdManager` | Interstitial cho 1 ad unit: `load()` / `show()` |
+| `AppOpenAdManager` | App open, tự coi ad quá 4 giờ là hết hạn |
+| `RewardedAdManager` | Rewarded, phần thưởng trả kèm trong `.dismissed(reward:)` |
+| `BannerAdManager` | Banner adaptive + view `MonetBannerAd` để gắn vào layout |
+| `NativeAdManager` | Nạp & giữ kho native ad; bố cục do app tự vẽ |
 
 ## Cài đặt
 
@@ -165,6 +194,155 @@ enum AnalyticsEvent {
 AnalyticsService.log(event.name, parameters: event.parameters)
 ```
 
+### 7. Quảng cáo
+
+Chỉ dùng được khi app đã thêm product **`MonetAds`**.
+
+**Bắt buộc:** khai `GADApplicationIdentifier` trong `Info.plist`, nếu không app crash
+ngay lúc launch (`GADInvalidInitializationException`) — kể cả khi chưa show ad nào:
+
+```xml
+<key>GADApplicationIdentifier</key>
+<string>ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy</string>
+```
+
+Khởi động một lần lúc launch, rồi nạp danh mục từ Remote Config:
+
+```swift
+await MonetAds.shared.start()
+AdRemoteConfig.loadAndApply()      // đọc key `ad_config` → đẩy vào MonetAds
+```
+
+Lấy quảng cáo theo placement — cùng cách đặt tên với placement của paywall:
+
+```swift
+// Toàn màn hình: show() tự nạp nếu chưa có ad, chờ tối đa `timeoutSeconds`,
+// rồi chờ tiếp tới lúc người dùng đóng
+await MonetAds.shared.interstitial("home_inter")?.load()   // nạp sớm cho chắc
+let result = await MonetAds.shared.interstitial("home_inter")?.show()
+
+// Rewarded: đóng ad KHÔNG đồng nghĩa được thưởng — phải kiểm `reward`
+if let reward = await MonetAds.shared.rewarded("unlock_export")?.show().reward {
+    grant(amount: reward.amount)
+}
+
+// Banner: manager giữ view, app chỉ gắn vào layout
+if let banner = MonetAds.shared.banner("home_banner") {
+    MonetBannerAd(manager: banner)
+}
+
+// Native: kit chỉ nạp & giữ kho, bố cục là của app
+await MonetAds.shared.native("list_native")?.load(count: 2)
+if let cached = MonetAds.shared.native("list_native")?.take() {
+    render(cached.ad)
+    // trả về kho khi màn hình gỡ đi, để lần sau dùng lại
+    MonetAds.shared.native("list_native")?.release(cached)
+}
+```
+
+#### Cache & nạp lại
+
+Mọi vị trí đều giữ lại ad sau khi nạp xong, và **không bao giờ nạp trùng**: đã có ad
+sẵn thì `load()` trả về ngay, đang nạp dở thì mọi lời gọi cùng chờ chung một lần nạp
+chứ không bắn thêm request.
+
+| Loại | Sau khi hiển thị | Nạp lại |
+|---|---|---|
+| appOpen / interstitial / rewarded | nhả khỏi cache ngay (ad chỉ dùng được một lần) | `autoReloadAfterShow` nạp sẵn ad kế tiếp |
+| banner / native | **giữ lại để dùng lại**, đánh dấu qua cờ `hasLoadedAd` / `isInUse` | theo `refreshSeconds` |
+
+Ba loại toàn màn hình có `timeoutSeconds`: `show()` chờ tối đa chừng đó rồi trả
+`.notReady` nếu chưa có ad. Lần nạp **vẫn chạy tiếp** ở nền, ad về muộn nằm sẵn cho
+lần sau. Nơi gọi tự quyết định xử lý `.notReady` thế nào:
+
+```swift
+// Chặn tính năng: không có ad thì KHÔNG mở khoá
+guard await rewarded.show().reward != nil else { return }
+unlockExport()
+
+// Không chặn: app open ở splash, hết timeout thì vẫn vào màn chính
+await appOpen.show()
+goToMain()
+```
+
+Cần "chỉ show nếu ad đã nằm sẵn, không chờ một giây nào" thì dùng `showIfReady()`.
+
+`MonetAds.shared.xxx(placement)` trả `nil` khi trượt bất kỳ điều nào sau đây — nơi gọi
+chỉ cần `?.` là xong, không có quảng cáo nào tự mọc ra ở chỗ chưa ai cấu hình:
+
+| Kiểm | Trượt thì |
+|---|---|
+| User đã premium (`respectsPremium`, mặc định bật) | `nil` |
+| Placement chưa khai trong `ad_config` | `nil` |
+| Khai `enable: false`, hoặc không còn ad unit id nào | `nil` |
+| Xin sai loại (khai `interstitial` mà gọi `.rewarded(_:)`) | `nil` |
+
+Mua premium xong thì quảng cáo tắt **ngay**: `MonetAds` quan sát
+`StoreKitManager.isPremium`, bỏ hết ad đang giữ và gỡ manager khỏi cache. App nào bán
+premium **không** kèm gỡ quảng cáo thì đặt `MonetAds.shared.respectsPremium = false`.
+
+#### App phải tự lo
+
+- Khai `GADApplicationIdentifier` + `SKAdNetworkItems` trong `Info.plist`.
+- Hỏi đồng ý ATT/UMP trước khi `start()` nếu phát hành ở thị trường cần — kit chưa bọc
+  phần này (SDK có sẵn `GoogleUserMessagingPlatform`, gọi thẳng).
+- Giãn cách giữa hai lần interstitial (cooldown / đếm số lần) — kit không áp luật nào,
+  vì mỗi app một kiểu.
+- Nạp trước: `load()` sớm ở màn trước, đừng gọi `load()` rồi `show()` liền — người dùng
+  sẽ đứng chờ.
+
+## JSON `ad_config` trên Firebase console
+
+Một mảng phẳng, mỗi phần tử là một `AdUnit`:
+
+```json
+[
+  {
+    "placement": "splash_open",
+    "format": "appOpen",
+    "adUnitIDs": ["ca-app-pub-.../cao", "ca-app-pub-.../thap"],
+    "timeoutSeconds": 5
+  },
+  { "placement": "home_inter",  "format": "interstitial", "adUnitID": "ca-app-pub-.../..." },
+  {
+    "placement": "home_banner",
+    "format": "banner",
+    "adUnitIDs": ["ca-app-pub-.../..."],
+    "refreshSeconds": 60,
+    "enable": false
+  }
+]
+```
+
+| Field | Bắt buộc | Ý nghĩa |
+|---|---|---|
+| `placement` | ✓ | Khoá nghiệp vụ app gọi tới |
+| `format` | ✓ | `appOpen` / `banner` / `interstitial` / `rewarded` / `native` |
+| `adUnitIDs` | ✓ | **Thác nước**: thử lần lượt từ đầu tới cuối, dừng ở id đầu tiên nạp được |
+| `adUnitID` | — | Dạng một id, tương đương `adUnitIDs` một phần tử |
+| `enable` | — | Thiếu là **bật**. Tắt riêng một vị trí mà không cần gỡ khỏi payload |
+| `timeoutSeconds` | — | Chỉ có nghĩa với 3 loại toàn màn hình. Thiếu là 10s |
+| `refreshSeconds` | — | Chỉ có nghĩa với banner/native. Thiếu là không tự nạp lại |
+
+Khai `adUnitID` (một chuỗi) hay `adUnitIDs` (mảng) đều được — payload cũ chỉ có
+`adUnitID` vẫn chạy y nguyên. Thiếu `enable` thì mặc định **bật** — quên khai flag không
+được âm thầm tắt quảng cáo. Thiếu key `ad_config` hoặc JSON sai thì danh mục rỗng, tức
+không quảng cáo nào chạy.
+
+Tắt một vị trí = khai `"enable": false` cho vị trí đó, hoặc gọi `configure(units:)`
+với bản `AdUnit` đã sửa cờ — manager cũ bị bỏ ngay, lần hỏi kế tiếp trả `nil`.
+
+Đã bật auto-refresh cho banner/native ở AdMob console thì **đừng** khai `refreshSeconds`
+— hai cơ chế sẽ cùng làm một việc.
+
+Muốn có danh mục dùng tạm trước lần fetch đầu tiên thì đăng ký default:
+
+```swift
+await RemoteConfigService.configure(defaults: [
+    "ad_config": AdRemoteConfig.jsonString(for: fallbackUnits) as NSString,
+])
+```
+
 ## JSON `iap_config` trên Firebase console
 
 ```json
@@ -205,4 +383,5 @@ Chỉ nhận thứ **không dính domain và không dính UI**.
 feature flag riêng của app, và toàn bộ view paywall.
 
 Nếu sau này cần thêm mảng có dependency nặng khác, tạo **target riêng** trong
-`Package.swift` thay vì nhét chung vào target `MonetKit`.
+`Package.swift` thay vì nhét chung vào target `MonetKit` — `MonetAds` là tiền lệ:
+app nào không chạy quảng cáo thì GoogleMobileAds không vào binary của nó.

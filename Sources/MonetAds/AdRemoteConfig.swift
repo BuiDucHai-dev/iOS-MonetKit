@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import MonetKit
 
 /// Danh mục vị trí quảng cáo lấy từ Firebase Remote Config (key: `MonetConfig.adConfigKey`).
 ///
