@@ -18,12 +18,19 @@ public final class SplashViewModel: ObservableObject {
 
     private var didProceed = false
 
-    /// Khoảng lặng để animation đóng paywall chạy hết trước khi app đổi màn.
-    private static let paywallDismissSettleNanoseconds: UInt64 = 500 * 1_000_000
+    private var didApplyAdConfig = false
 
     public init(config: SplashFlowConfig = SplashFlowConfig()) {
         self.config = config
     }
+
+    /// Gọi đúng một lần, ngay khi Remote Config đọc được và danh mục quảng cáo đã áp.
+    ///
+    /// Gọi thẳng từ đây chứ không qua `onChange` của SwiftUI: `state` và
+    /// ``didLoadRemoteConfig`` thường đổi trong cùng một nhịp cập nhật, mà `onChange` của
+    /// `state` chạy trước và làm app gỡ luôn màn splash — `onChange` còn lại không bao
+    /// giờ tới lượt. Callback nằm ở view model thì không phụ thuộc thứ tự đó.
+    public var onRemoteConfigLoaded: (() -> Void)?
 
     public func startSplashSequence(defaultsRemoteConfig: [String: NSObject]? = nil) {
         guard state == .idle else { return }
@@ -39,16 +46,41 @@ public final class SplashViewModel: ObservableObject {
 
         Task {
             await RemoteConfigService.configure(defaults: defaultsRemoteConfig ?? [:])
-            didLoadRemoteConfig = true
             timeoutTask.cancel()
+
+            // Áp cấu hình **trước** khi bật cờ: banner của splash chờ cờ này, bật sớm
+            // một nhịp là nó hỏi danh mục lúc còn rỗng.
+            applyRemoteAdConfig()
+            didLoadRemoteConfig = true
+            onRemoteConfigLoaded?()
+
             await proceedAfterRemoteConfig()
         }
     }
-    
+
+    /// Nạp lại danh mục vị trí quảng cáo từ nguồn đang dùng.
+    ///
+    /// Phải chạy **sau** khi Remote Config fetch xong, không phải lúc launch. Nguồn
+    /// `.remoteConfig` thì lần `configure(source:)` lúc launch chạy trước fetch nên chỉ
+    /// đọc được default đã đăng ký — chưa đăng ký gì thì `units` rỗng. Rỗng là mọi
+    /// `unit(for:)` trả `nil`, tức là không chuỗi nào chạy và không banner nào hiện,
+    /// im lặng, không có lỗi nào để lần ra.
+    ///
+    /// Nguồn file thì gọi ở đây vô hại — đọc lại đúng file đó.
+    private func applyRemoteAdConfig() {
+        guard !didApplyAdConfig else { return }
+        didApplyAdConfig = true
+        MonetAds.shared.reloadConfig()
+    }
+
     private func proceedAfterRemoteConfig() async {
         guard !didProceed else { return }
         didProceed = true
-        
+
+        // Đường timeout tới đây mà chưa qua nhánh trên: vẫn phải áp cấu hình, dù lúc này
+        // nhiều khả năng chỉ có default.
+        applyRemoteAdConfig()
+
         Task {
             await StoreKitManager.shared.configure(ids: IAPRemoteConfig.current.allIDs)
         }
@@ -60,11 +92,33 @@ public final class SplashViewModel: ObservableObject {
             return
         }
 
-        if !config.paywallPlacement.isEmpty {
-            await PaywallManager.shared.show(config.paywallPlacement)
-        }
-        try? await Task.sleep(nanoseconds: Self.paywallDismissSettleNanoseconds)
+        await showAds()
 
         self.state = .completed
+    }
+    
+    private var ads: MonetAds? {
+        let ads = MonetAds.shared
+        guard SplashAdPlan.order.contains(where: { ads.unit(for: $0) != nil }) else { return nil }
+        return ads
+    }
+
+    private func showAds() async {
+        guard config.didCompleteOnboarding, let ads else { return }
+
+        for placement in SplashAdPlan.order {
+            if await ads.show(placement: placement) {
+                await delay(SplashAdPlan.afterAdDelaySeconds)
+                return
+            }
+        }
+
+        await delay(SplashAdPlan.noAdDelaySeconds)
+    }
+
+    /// Giữ splash lại một nhịp. `seconds <= 0` là không chờ gì.
+    private func delay(_ seconds: TimeInterval) async {
+        guard seconds > 0 else { return }
+        try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
     }
 }

@@ -4,8 +4,7 @@
 //
 
 import XCTest
-import MonetKit
-@testable import MonetAds
+@testable import MonetKit
 
 final class AdUnitTests: XCTestCase {
 

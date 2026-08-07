@@ -4,7 +4,6 @@
 //
 
 import Foundation
-import MonetKit
 
 /// Danh mục vị trí quảng cáo lấy từ Firebase Remote Config (key: `MonetConfig.adConfigKey`).
 ///
@@ -23,12 +22,19 @@ public enum AdRemoteConfig {
         RemoteConfigService.decode([AdUnit].self, for: MonetConfig.adConfigKey) ?? []
     }
 
-    /// Nạp danh mục từ Remote Config và đẩy thẳng vào ``MonetAds``.
+    /// Bảng kịch bản hiện hành (key `ad_chain_config`), khoá là tên màn.
+    /// Thiếu key hoặc JSON sai thì trả bảng rỗng — màn nào cũng rơi về mặc định của nó.
+    public static var currentChains: [String: AdChain] {
+        RemoteConfigService.decode([String: AdChain].self, for: MonetConfig.adChainConfigKey) ?? [:]
+    }
+
+    /// Nạp danh mục và bảng kịch bản từ Remote Config, đẩy thẳng vào ``MonetAds``.
     @MainActor
     @discardableResult
     public static func loadAndApply() -> [AdUnit] {
         let units = current
         MonetAds.shared.configure(units: units)
+        MonetAds.shared.configure(chains: currentChains)
         return units
     }
 
@@ -36,6 +42,12 @@ public enum AdRemoteConfig {
     /// cho app có danh mục dùng tạm trước lần fetch đầu tiên.
     public static func jsonString(for units: [AdUnit]) -> String {
         guard let data = try? JSONEncoder().encode(units) else { return "[]" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// JSON default cho khoá `ad_chain_config`, cùng mục đích với bản trên.
+    public static func jsonString(for chains: [String: AdChain]) -> String {
+        guard let data = try? JSONEncoder().encode(chains) else { return "{}" }
         return String(decoding: data, as: UTF8.self)
     }
 }

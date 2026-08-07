@@ -10,21 +10,20 @@ và *mở cái gì* (loại paywall, variant, sản phẩm nào), rồi tra giao
 Phần `Flows/` (Splash, Onboarding) có view SwiftUI, nhưng chúng chỉ là **vỏ chạy logic**:
 app truyền content view của mình vào và nhận callback, MonetKit không áp đặt giao diện.
 
-Package có **hai product**, app chọn cái mình cần:
+Package có **một product duy nhất**:
 
 | Product | Gồm gì | Dependency kéo theo |
 |---|---|---|
-| `MonetKit` | IAP, Remote Config, Analytics, paywall, Splash/Onboarding | `firebase-ios-sdk` |
-| `MonetAds` | Toàn bộ tầng quảng cáo (AdMob) | `MonetKit` + `GoogleMobileAds` |
+| `MonetKit` | IAP, Remote Config, Analytics, paywall, Splash/Onboarding, ads (AdMob) | `firebase-ios-sdk` + `GoogleMobileAds` |
 
-Tách ra vì chỉ cần *link* GoogleMobileAds là SDK tự kiểm `GADApplicationIdentifier` lúc
-launch và raise `GADInvalidInitializationException` khi thiếu key đó — kể cả khi không ai
-gọi `MonetAds.shared.start()`. App chưa chạy quảng cáo thì chỉ thêm `MonetKit`, SDK không
-vào binary, không có gì để crash.
+**Bắt buộc với mọi app, kể cả app không chạy quảng cáo:** khai
+`GADApplicationIdentifier` trong `Info.plist`. Chỉ cần *link* GoogleMobileAds là SDK tự
+kiểm key đó lúc launch và raise `GADInvalidInitializationException` khi thiếu — kể cả khi
+không ai gọi `MonetAds.shared.start()`.
 
 - **Platform:** iOS 17+
 - **Dependencies:** `firebase-ios-sdk` (FirebaseAnalytics + FirebaseRemoteConfig);
-  thêm `swift-package-manager-google-mobile-ads` 13+ nếu dùng `MonetAds`
+  và `swift-package-manager-google-mobile-ads` 13+ (ads)
 
 ## Nội dung
 
@@ -44,7 +43,7 @@ vào binary, không có gì để crash.
 | `MonetPaywallUI` | Nơi app cắm giao diện của mình vào theo `(type, variant)` |
 | `.monetPaywallHost()` | Gắn một lần ở root — màn điều hướng duy nhất trong kit |
 
-Product `MonetAds`:
+Tầng quảng cáo (`Sources/MonetKit/Ads/`):
 
 | Kiểu | Vai trò |
 |---|---|
@@ -196,21 +195,67 @@ AnalyticsService.log(event.name, parameters: event.parameters)
 
 ### 7. Quảng cáo
 
-Chỉ dùng được khi app đã thêm product **`MonetAds`**.
-
-**Bắt buộc:** khai `GADApplicationIdentifier` trong `Info.plist`, nếu không app crash
-ngay lúc launch (`GADInvalidInitializationException`) — kể cả khi chưa show ad nào:
+**Bắt buộc, kể cả khi app không show ad nào:** khai `GADApplicationIdentifier` trong
+`Info.plist`, nếu không app crash ngay lúc launch (`GADInvalidInitializationException`):
 
 ```xml
 <key>GADApplicationIdentifier</key>
 <string>ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy</string>
 ```
 
-Khởi động một lần lúc launch, rồi nạp danh mục từ Remote Config:
+Khởi động một lần lúc launch và khai nguồn cấu hình:
 
 ```swift
 await MonetAds.shared.start()
-AdRemoteConfig.loadAndApply()      // đọc key `ad_config` → đẩy vào MonetAds
+MonetAds.shared.configure(source: .kitFile)   // hoặc .remoteConfig / .appFile(name:)
+```
+
+Ba nguồn cấu hình, đọc ra cùng một thứ nên đổi qua lại không đụng code khác:
+
+| Nguồn | Đọc từ | Dùng khi |
+|---|---|---|
+| `.kitFile` *(mặc định)* | `Sources/MonetKit/Ads/Resources/AdsConfig.json` | Dựng & thử luồng — sửa xong bấm chạy là thấy |
+| `.appFile(name:)` | File JSON trong bundle của app | App muốn giữ cấu hình riêng, không sửa vào kit |
+| `.remoteConfig` | Firebase, key `ad_config` + `ad_chain_config` | Bản phát hành — đổi cấu hình không cần build |
+
+File `AdsConfig.json` dùng đúng hai khoá của Remote Config, nên chép qua lại không phải
+đổi gì:
+
+```json
+{
+  "ad_config": [
+    { "placement": "ads_splash", "format": "appOpen",
+      "adUnitIDs": ["ca-app-pub-.../..."], "timeoutSeconds": 8, "enable": true }
+  ],
+  "ad_chain_config": {
+    "splash": {
+      "order": ["ads_splash", "ads_splash_inter", "ads_splash_na"],
+      "noAdDelaySeconds": 1.5
+    }
+  }
+}
+```
+
+Hai khoá đổi vì hai lý do khác nhau, nên tách:
+
+| Khoá | Trả lời câu hỏi |
+|---|---|
+| `ad_config` | Vị trí này dùng ad unit id nào, chờ nạp bao lâu, có bật không |
+| `ad_chain_config` | Màn này thử vị trí nào trước, vị trí nào sau, không có ad thì nán bao lâu |
+
+Vị trí banner của splash (`splash_ban`) và khoảng lặng sau khi đóng ad **không** nằm trên
+remote — chúng là hằng số trong `SplashAdPlan`, không đổi theo chiến dịch.
+
+Chuỗi splash chạy đúng `order`: bước nào nạp được ad thì hiện bước đó rồi dừng cả chuỗi;
+nạp hỏng hoặc quá `timeoutSeconds` **của chính vị trí đó** thì sang bước sau. Không có
+ngân sách chung cho cả chuỗi — trần xấu nhất bằng tổng timeout các bước đã thử.
+
+`"order": []` là **cố ý tắt** chuỗi splash. Còn chưa publish `ad_chain_config` (hoặc chưa
+fetch xong) thì rơi về `SplashAdPlan.defaultOrder`, để quên publish không làm tắt doanh
+thu. Muốn có kịch bản dùng ngay từ lần chạy đầu thì đăng ký default:
+
+```swift
+AdRemoteConfig.jsonString(for: ["splash": SplashAdPlan.defaultChain])
 ```
 
 Lấy quảng cáo theo placement — cùng cách đặt tên với placement của paywall:
@@ -382,6 +427,5 @@ Chỉ nhận thứ **không dính domain và không dính UI**.
 Ở lại phía app: danh sách product id cụ thể, enum event nghiệp vụ, enum placement,
 feature flag riêng của app, và toàn bộ view paywall.
 
-Nếu sau này cần thêm mảng có dependency nặng khác, tạo **target riêng** trong
-`Package.swift` thay vì nhét chung vào target `MonetKit` — `MonetAds` là tiền lệ:
-app nào không chạy quảng cáo thì GoogleMobileAds không vào binary của nó.
+Mọi thứ nằm chung target `MonetKit`, gồm cả ads. Đổi lại, dependency nặng nào vào kit
+là vào binary của **mọi** app dùng kit — cân nhắc trước khi thêm.

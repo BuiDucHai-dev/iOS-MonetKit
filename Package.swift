@@ -9,22 +9,16 @@ let package = Package(
         .iOS(.v17)
     ],
     products: [
+        // Một product duy nhất, ads nằm luôn bên trong.
+        //
+        // ĐÁNH ĐỔI: chỉ cần *link* GoogleMobileAds là SDK tự kiểm tra
+        // `GADApplicationIdentifier` lúc app launch và raise
+        // `GADInvalidInitializationException` khi thiếu key đó — kể cả khi không ai gọi
+        // `MonetAds.shared.start()`. Nên mọi app dùng `MonetKit`, kể cả app không chạy
+        // quảng cáo, BẮT BUỘC khai `GADApplicationIdentifier` trong Info.plist.
         .library(
             name: "MonetKit",
             targets: ["MonetKit"]
-        ),
-        // Ads tách thành product riêng, KHÔNG nằm trong `MonetKit`.
-        //
-        // Chỉ cần *link* GoogleMobileAds là SDK tự kiểm tra `GADApplicationIdentifier`
-        // lúc app launch và raise `GADInvalidInitializationException` khi thiếu key đó —
-        // kể cả khi không ai gọi `MonetAds.shared.start()`. App nào chưa chạy ads thì
-        // chỉ thêm product `MonetKit`, SDK không vào binary, không có gì để crash.
-        //
-        // Chạy ads = thêm product `MonetAds` vào target của app + khai
-        // `GADApplicationIdentifier` trong Info.plist.
-        .library(
-            name: "MonetAds",
-            targets: ["MonetAds"]
         )
     ],
     dependencies: [
@@ -41,26 +35,20 @@ let package = Package(
             name: "MonetKit",
             dependencies: [
                 .product(name: "FirebaseAnalytics", package: "firebase-ios-sdk"),
-                .product(name: "FirebaseRemoteConfig", package: "firebase-ios-sdk")
-            ]
-        ),
-        .target(
-            name: "MonetAds",
-            dependencies: [
-                "MonetKit",
+                .product(name: "FirebaseRemoteConfig", package: "firebase-ios-sdk"),
                 .product(
                     name: "GoogleMobileAds",
                     package: "swift-package-manager-google-mobile-ads"
                 )
-            ]
+            ],
+            // `AdsConfig.json` — danh mục vị trí và bảng chuỗi mặc định, ship kèm kit.
+            // App sửa thẳng file này, hoặc trỏ sang file của riêng nó bằng
+            // `AdConfigSource.appFile(name:)`, hoặc lấy từ Firebase bằng `.remoteConfig`.
+            resources: [.process("Ads/Resources")]
         ),
         .testTarget(
             name: "MonetKitTests",
             dependencies: ["MonetKit"]
-        ),
-        .testTarget(
-            name: "MonetAdsTests",
-            dependencies: ["MonetAds"]
         )
     ]
 )

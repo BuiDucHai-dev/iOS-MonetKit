@@ -4,7 +4,6 @@
 //
 
 import Foundation
-import MonetKit
 import GoogleMobileAds
 
 /// Cửa vào của tầng quảng cáo: khởi động SDK, giữ danh mục `AdUnit`, và phát ra
@@ -32,6 +31,17 @@ public final class MonetAds {
 
     /// Danh mục vị trí quảng cáo, khoá theo `placement`.
     public private(set) var units: [String: AdUnit] = [:]
+
+    /// Bảng kịch bản theo màn, khoá là tên màn (`"splash"`, `"resume"`...).
+    ///
+    /// Tầng quảng cáo chỉ **giữ hộ** bảng này, không đọc nó — nó chỉ biết nạp và hiện
+    /// một vị trí. Màn nào chạy chuỗi thì màn đó tự tra; splash tra qua ``SplashAdPlan``.
+    public private(set) var chains: [String: AdChain] = [:]
+
+    /// Cấu hình đọc từ đâu. Mặc định là `AdsConfig.json` ship kèm kit.
+    ///
+    /// Đổi bằng ``configure(source:)``, đừng gán tay — gán không nạp lại cấu hình.
+    public private(set) var configSource: AdConfigSource = .kitFile
 
     /// User đã mua premium thì không phát manager nào nữa — cùng quy ước với
     /// `PaywallManager`, nơi premium cũng chặn ngay từ đầu.
@@ -82,6 +92,59 @@ public final class MonetAds {
 
     public func unit(for placement: String) -> AdUnit? {
         units[placement]
+    }
+
+    /// Nạp hoặc cập nhật bảng kịch bản. Thay từng khoá, không xoá khoá cũ không có
+    /// trong payload mới — cùng quy ước với ``configure(units:)``.
+    public func configure(chains newChains: [String: AdChain]) {
+        for (key, chain) in newChains {
+            chains[key] = chain
+        }
+    }
+
+    /// Kịch bản của một màn. `nil` khi màn đó chưa khai trong `ad_chain_config`.
+    public func chain(for screen: String) -> AdChain? {
+        chains[screen]
+    }
+
+    /// Chọn nguồn cấu hình rồi nạp luôn. Gọi một lần lúc launch.
+    ///
+    ///     MonetAds.shared.configure()                      // AdsConfig.json của kit
+    ///     MonetAds.shared.configure(source: .remoteConfig)  // Firebase
+    ///
+    /// Nguồn `.remoteConfig` thì lần nạp ở đây chỉ lấy được default đã đăng ký; cấu hình
+    /// thật về sau khi fetch xong, và splash tự gọi ``reloadConfig()`` lúc đó.
+    @discardableResult
+    public func configure(source: AdConfigSource = .kitFile) -> Bool {
+        configSource = source
+        return reloadConfig()
+    }
+
+    /// Nạp lại toàn bộ cấu hình từ ``configSource``.
+    ///
+    /// Nguồn Remote Config thì phải gọi **sau** khi fetch xong. Nguồn file thì gọi lúc
+    /// nào cũng được, kể cả ngay trong `init` của app.
+    @discardableResult
+    public func reloadConfig() -> Bool {
+        let file: AdConfigFile?
+
+        switch configSource {
+        case .remoteConfig:
+            configure(units: AdRemoteConfig.current)
+            configure(chains: AdRemoteConfig.currentChains)
+            return true
+
+        case .kitFile:
+            file = AdConfigFile.loadFromKit()
+
+        case .appFile(let name):
+            file = AdConfigFile.load(name: name, bundle: .main)
+        }
+
+        guard let file else { return false }
+        configure(units: file.units)
+        configure(chains: file.chains)
+        return true
     }
 
     private func invalidateManagers(for placement: String) {

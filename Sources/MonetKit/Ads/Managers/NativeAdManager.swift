@@ -4,7 +4,6 @@
 //
 
 import UIKit
-import MonetKit
 import GoogleMobileAds
 
 /// Cầu nối delegate của `AdLoader` sang manager.

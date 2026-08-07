@@ -1,0 +1,255 @@
+{
+  "_note": "File DEMO. Nguon that la Firebase Remote Config (AdConfigSource.remoteConfig) voi dung hai khoa duoi day. File nay de dung & thu luong offline — sua roi chay lai la thay ngay. Ad Unit ID dang la ID TEST cua Google.",
+  "ad_chain_config": {
+    "splash": {
+      "order": [
+        "ads_splash",
+        "ads_splash_inter",
+        "ads_splash_na"
+      ],
+      "noAdDelaySeconds": 1.5
+    }
+  },
+  "ad_config": [
+    {
+      "placement": "ads_splash",
+      "format": "appOpen",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/5575463023"
+      ],
+      "timeoutSeconds": 8,
+      "enable": true
+    },
+    {
+      "placement": "ads_splash_inter",
+      "format": "interstitial",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/4411468910"
+      ],
+      "timeoutSeconds": 8,
+      "enable": true
+    },
+    {
+      "placement": "ads_splash_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "timeoutSeconds": 8,
+      "enable": true
+    },
+    {
+      "placement": "splash_ban",
+      "format": "banner",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/2934735716"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "resume_open",
+      "format": "appOpen",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/5575463023"
+      ],
+      "timeoutSeconds": 4,
+      "enable": true
+    },
+    {
+      "placement": "resume_inter",
+      "format": "interstitial",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/4411468910"
+      ],
+      "timeoutSeconds": 4,
+      "enable": true
+    },
+    {
+      "placement": "resume_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "language_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "language1_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "language2_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "ob1_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "obfull_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "ob2_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "ob3_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "ob_in",
+      "format": "interstitial",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/4411468910"
+      ],
+      "timeoutSeconds": 8,
+      "enable": true
+    },
+    {
+      "placement": "home_ban",
+      "format": "banner",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/2934735716"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "home_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "inapp_in",
+      "format": "interstitial",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/4411468910"
+      ],
+      "timeoutSeconds": 8,
+      "enable": true
+    },
+    {
+      "placement": "reward",
+      "format": "rewarded",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/1712485313"
+      ],
+      "timeoutSeconds": 10,
+      "enable": true
+    },
+    {
+      "placement": "setting_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "keyboard_ban",
+      "format": "banner",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/2934735716"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "result_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "result_ban",
+      "format": "banner",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/2934735716"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "createqr_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "createbar_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "hisscan_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "hiscreated_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "hisdetail_na",
+      "format": "native",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/3986624511"
+      ],
+      "enable": true
+    },
+    {
+      "placement": "hisdetail_ban",
+      "format": "banner",
+      "adUnitIDs": [
+        "ca-app-pub-3940256099942544/2934735716"
+      ],
+      "enable": true
+    }
+  ]
+}

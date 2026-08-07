@@ -8,11 +8,11 @@ import SwiftUI
 /// Vỏ bọc màn Splash: MonetKit lo chuỗi khởi động (Remote Config, StoreKit, paywall),
 /// app tự vẽ 100% giao diện splash của mình.
 ///
-/// `content` nhận `SplashState` để app tự vẽ giao diện chờ (thanh loading vô hạn,
-/// animation logo...). MonetKit không cung cấp phần trăm tiến độ — thời gian chờ
-/// phụ thuộc mạng nên mọi con số đều là bịa.
-/// `onFinished` được gọi đúng một lần, khi mọi thứ đã xong (kể cả paywall của splash
-/// đã đóng) — đây là lúc app gỡ splash đi.
+/// `content` là giao diện chờ của app (thanh loading vô hạn, animation logo...).
+/// MonetKit không cung cấp phần trăm tiến độ — thời gian chờ phụ thuộc mạng nên mọi
+/// con số đều là bịa.
+/// `onFinished` được gọi đúng một lần, khi mọi thứ đã xong (kể cả paywall và chuỗi
+/// quảng cáo của splash đã đóng) — đây là lúc app gỡ splash đi.
 /// `onRemoteConfigLoaded` được gọi sớm hơn, ngay khi Remote Config sẵn sàng đọc,
 /// để app kịp dựng những thứ phụ thuộc vào nó trong lúc splash còn hiển thị.
 ///
@@ -44,9 +44,9 @@ public struct MonetSplashView<Content: View>: View {
         self.init(
             viewModel: SplashViewModel(config: config),
             remoteConfigDefaults: remoteConfigDefaults,
-            content: content,
+            onRemoteConfigLoaded: onRemoteConfigLoaded,
             onFinished: onFinished,
-            onRemoteConfigLoaded: onRemoteConfigLoaded
+            content: content
         )
     }
 
@@ -54,9 +54,9 @@ public struct MonetSplashView<Content: View>: View {
     public init(
         viewModel: SplashViewModel,
         remoteConfigDefaults: [String: NSObject]? = nil,
-        @ViewBuilder content: @escaping (SplashState) -> Content,
+        onRemoteConfigLoaded: (() -> Void)? = nil,
         onFinished: @escaping () -> Void,
-        onRemoteConfigLoaded: (() -> Void)? = nil
+        @ViewBuilder content: @escaping (SplashState) -> Content,
     ) {
         _viewModel = StateObject(wrappedValue: viewModel)
         self.remoteConfigDefaults = remoteConfigDefaults
@@ -66,24 +66,28 @@ public struct MonetSplashView<Content: View>: View {
     }
 
     public var body: some View {
-        content(viewModel.state)
+        VStack(spacing: 0) {
+            content(viewModel.state)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            splashBanner
+        }
+        .ignoresSafeArea()
             .task {
+                // Gán trước khi chạy: chuỗi có thể xong ngay trong lời gọi bên dưới.
+                viewModel.onRemoteConfigLoaded = onRemoteConfigLoaded
                 viewModel.startSplashSequence(defaultsRemoteConfig: remoteConfigDefaults)
             }
             .onChange(of: viewModel.state) { _, newState in
-                handle(newState)
-            }
-            .onChange(of: viewModel.didLoadRemoteConfig) { _, loaded in
-                if loaded { onRemoteConfigLoaded?() }
+                if newState == .completed { onFinished() }
             }
     }
 
-    private func handle(_ state: SplashState) {
-        switch state {
-        case .completed:
-            onFinished()
-        case .idle, .loading:
-            break
+    @ViewBuilder
+    private var splashBanner: some View {
+        if viewModel.config.didCompleteOnboarding,
+           viewModel.didLoadRemoteConfig,
+           let view = MonetAds.shared.bannerView(placement: SplashAdPlan.bannerPlacement) {
+            view
         }
     }
 }

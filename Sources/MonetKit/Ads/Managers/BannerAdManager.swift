@@ -4,7 +4,6 @@
 //
 
 import UIKit
-import MonetKit
 import SwiftUI
 import GoogleMobileAds
 

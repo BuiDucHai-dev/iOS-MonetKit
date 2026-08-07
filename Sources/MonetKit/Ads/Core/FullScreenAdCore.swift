@@ -4,7 +4,6 @@
 //
 
 import UIKit
-import MonetKit
 import GoogleMobileAds
 
 /// Một ad toàn màn hình đã load xong, kèm luôn cách present chính nó.

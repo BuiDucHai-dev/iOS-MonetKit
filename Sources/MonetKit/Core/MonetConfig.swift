@@ -27,6 +27,10 @@ public enum MonetConfig {
     /// Remote Config key holding the ad catalog (an array of `AdUnit`).
     nonisolated(unsafe) public static var adConfigKey: String = "ad_config"
 
+    /// Remote Config key holding the ad chains — which placements a screen tries and
+    /// in what order (a dictionary of screen key to `AdChain`).
+    nonisolated(unsafe) public static var adChainConfigKey: String = "ad_chain_config"
+
     /// Remote Config key acting as the global paywall kill-switch.
     /// When the key is absent from Remote Config, paywalls are treated as ENABLED —
     /// forgetting to publish the flag must never silently kill monetization.
