@@ -5,25 +5,10 @@
 
 import SwiftUI
 
-/// Vỏ bọc màn Onboarding: MonetKit giữ trang đang mở và bước paywall ở cuối;
-/// app tự vẽ 100% giao diện của mình.
+/// Vỏ chạy logic onboarding: giữ trang, gọi paywall ở cuối, và gắn native ad theo trang.
 ///
-/// `content` nhận `OnboardingContext`: `currentPage` / `totalPage` để vẽ nội dung
-/// và page control, `next` / `previous` / `skip` để điều khiển.
-/// `onFinish` được gọi đúng một lần, sau khi paywall của onboarding đã đóng — đây
-/// là lúc app lưu cờ đã onboarding và chuyển màn.
-///
-/// Variant là chuyện của app: chọn thiết kế **trước** khi dựng view này.
-///
-///     MonetOnboardingView(config: .init(totalPage: 3)) {
-///         appState.didCompleteOnboarding = true
-///     } content: { ctx in
-///         MyOnboardingPage(index: ctx.currentPage, total: ctx.totalPage)
-///             .overlay(alignment: .bottom) {
-///                 Button(ctx.isLastPage ? "Start" : "Next", action: ctx.next)
-///             }
-///     }
-///
+/// Giao diện từng trang là của app; kit chỉ xếp nội dung ở trên và quảng cáo ở dưới.
+/// Trang nào hiện quảng cáo nào tra trong ``OnboardingAdPlacement``.
 public struct MonetOnboardingView<Content: View>: View {
     @StateObject private var viewModel: OnboardingViewModel
 
@@ -56,9 +41,18 @@ public struct MonetOnboardingView<Content: View>: View {
     }
 
     public var body: some View {
-        content(viewModel.context)
-            .onChange(of: viewModel.isFinished) { _, finished in
-                if finished { onFinish() }
+        VStack(spacing: 0) {
+            content(viewModel.context)
+
+            if let placement = OnboardingAdPlacement.native[viewModel.currentPage] {
+                MonetNativeAd(placement: placement)
             }
+        }
+        // Nạp sẵn native chèn giữa ngay khi vào trang: lúc người dùng bấm sang trang sau,
+        // ad phải đã nằm trong kho thì mới chèn được.
+        .task(id: viewModel.currentPage) { viewModel.preloadInterludeNative() }
+        .onChange(of: viewModel.isFinished) { _, finished in
+            if finished { onFinish() }
+        }
     }
 }

@@ -100,8 +100,8 @@ public extension MonetAds {
         }
     }
 
-    /// Native không có sẵn đường "nạp rồi hiện" như ba loại toàn màn hình, vì bố cục do
-    /// app vẽ và `NativeAdManager.load` không tự đếm giờ. Ghép hai việc đó ở đây.
+    /// Native không có sẵn đường "nạp rồi hiện" như ba loại toàn màn hình, vì
+    /// `NativeAdManager.load` không tự đếm giờ. Ghép hai việc đó ở đây.
     private func showNative(_ placement: String, timeout: TimeInterval) async -> Bool {
         guard let manager = native(placement) else { return false }
 
@@ -116,9 +116,12 @@ public extension MonetAds {
     }
 
     /// Lấy một ad khỏi kho, phủ toàn màn hình, trả lại kho khi đóng.
+    ///
+    /// Dáng ở đây luôn là ``NativeAdStyle/fullScreen`` bất kể `nativeStyle` khai gì: vị trí
+    /// đang được gọi như một bước chen ngang, không phải như một ô trong layout.
     private func presentNative(_ placement: String) async -> Bool {
         guard let manager = native(placement), let cached = manager.take() else { return false }
-        let result = await MonetNativeFullScreen.shared.present(cached)
+        let result = await MonetNativeFullScreen.shared.present(cached, placement: placement)
         manager.release(cached)
         return result.didShow
     }
@@ -127,5 +130,16 @@ public extension MonetAds {
     func bannerView(placement: String) -> AnyView? {
         guard let manager = banner(placement) else { return nil }
         return AnyView(MonetBannerAd(manager: manager))
+    }
+
+    /// Native view nhúng trong layout, `nil` khi vị trí chưa khai, đang tắt, hoặc user
+    /// premium.
+    ///
+    /// Gắn thẳng ``MonetNativeAd`` cũng được và thường gọn hơn — nó tự thu về 0 chiều cao
+    /// trong đúng mấy trường hợp trả `nil` ở đây. Dùng hàm này khi chỗ gọi cần *biết* có
+    /// quảng cáo hay không để đổi layout xung quanh.
+    func nativeView(placement: String, style: NativeAdStyle? = nil) -> AnyView? {
+        guard native(placement) != nil else { return nil }
+        return AnyView(MonetNativeAd(placement: placement, style: style))
     }
 }

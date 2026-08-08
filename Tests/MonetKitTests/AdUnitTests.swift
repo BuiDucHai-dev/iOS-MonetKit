@@ -62,6 +62,38 @@ final class AdUnitTests: XCTestCase {
         XCTAssertThrowsError(try JSONDecoder().decode(AdUnit.self, from: Data(json.utf8)))
     }
 
+    /// Thiếu `nativeStyle` thì rơi về dáng thấp nhất.
+    func testMissingNativeStyleFallsBackToShortest() throws {
+        let json = #"{ "placement": "p", "format": "native", "adUnitID": "id" }"#
+        let unit = try JSONDecoder().decode(AdUnit.self, from: Data(json.utf8))
+
+        XCTAssertNil(unit.nativeStyle)
+        XCTAssertEqual(unit.resolvedNativeStyle, .size190)
+    }
+
+    /// Payload trên console viết kiểu nào cũng phải ra đúng dáng, và bí danh `style`
+    /// vẫn đọc được.
+    func testNativeStyleAcceptsAliasesAndLooseSpelling() throws {
+        let snake = #"{ "placement": "p", "format": "native", "adUnitID": "id", "nativeStyle": "full_screen" }"#
+        XCTAssertEqual(try JSONDecoder().decode(AdUnit.self, from: Data(snake.utf8)).resolvedNativeStyle, .fullScreen)
+
+        let alias = #"{ "placement": "p", "format": "native", "adUnitID": "id", "style": "320X250" }"#
+        XCTAssertEqual(try JSONDecoder().decode(AdUnit.self, from: Data(alias.utf8)).resolvedNativeStyle, .size250)
+
+        // Chỉ gõ chiều cao cũng nhận, vì bề rộng luôn là 320.
+        let bare = #"{ "placement": "p", "format": "native", "adUnitID": "id", "nativeStyle": "190" }"#
+        XCTAssertEqual(try JSONDecoder().decode(AdUnit.self, from: Data(bare.utf8)).resolvedNativeStyle, .size190)
+    }
+
+    /// Gõ sai dáng thì rơi về dáng thấp nhất chứ không ném — một entry hỏng không được
+    /// làm hỏng cả danh mục.
+    func testUnknownNativeStyleFallsBackInsteadOfThrowing() throws {
+        let json = #"{ "placement": "p", "format": "native", "adUnitID": "id", "nativeStyle": "huge" }"#
+        let unit = try JSONDecoder().decode(AdUnit.self, from: Data(json.utf8))
+
+        XCTAssertEqual(unit.resolvedNativeStyle, .size190)
+    }
+
     /// Thiếu `enable` thì mặc định bật — quên khai flag không được âm thầm tắt quảng cáo.
     func testMissingEnableDefaultsToOn() throws {
         let json = #"{ "placement": "p", "format": "native", "adUnitID": "ca-app-pub-1/native" }"#

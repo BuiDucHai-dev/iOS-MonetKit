@@ -23,3 +23,13 @@ public struct DynamicCodingKey: CodingKey {
         self.intValue = intValue
     }
 }
+
+public extension KeyedDecodingContainer where Key == DynamicCodingKey {
+
+    /// Đọc một field theo tên tự do. Thiếu field, hoặc field có mà sai kiểu, đều trả `nil`
+    /// — đây là đường đọc bí danh, không phải đường đọc chính, nên không ném.
+    func decodeIfPresentString(_ name: String) -> String? {
+        guard let key = DynamicCodingKey(stringValue: name) else { return nil }
+        return try? decodeIfPresent(String.self, forKey: key)
+    }
+}

@@ -19,6 +19,10 @@ public final class OnboardingViewModel: ObservableObject {
 
     private var didFinish = false
 
+    /// Đang hiện native chèn giữa. Chặn cú bấm thứ hai lật thêm một trang trong lúc ad
+    /// còn trên màn.
+    private var isPresentingInterlude = false
+
     /// Khoảng lặng để animation đóng paywall chạy hết trước khi app đổi màn.
     private static let paywallDismissSettleNanoseconds: UInt64 = 1000 * 1_000_000
 
@@ -43,12 +47,42 @@ public final class OnboardingViewModel: ObservableObject {
     }
 
     /// Sang trang sau; đang ở trang cuối thì kết thúc onboarding.
+    ///
+    /// Trang có khai native toàn màn hình chèn giữa (xem
+    /// ``OnboardingAdPlacement/interlude``) thì ad chen vào trước, đóng xong mới lật
+    /// trang. Kho chưa có ad sẵn thì lật luôn — **không chờ nạp**, vì đây là phản hồi cho
+    /// một cú bấm.
     public func next() {
+        guard !isPresentingInterlude else { return }
+
         guard !isLastPage else {
             finish()
             return
         }
-        currentPage += 1
+
+        let target = currentPage + 1
+
+        guard let placement = OnboardingAdPlacement.interlude[currentPage],
+              MonetAds.shared.isReady(placement: placement) else {
+            currentPage = target
+            return
+        }
+
+        isPresentingInterlude = true
+        Task {
+            _ = await MonetAds.shared.showIfReady(placement: placement)
+            isPresentingInterlude = false
+            currentPage = target
+        }
+    }
+
+    /// Nạp sẵn native toàn màn hình sẽ chèn khi rời trang đang mở.
+    ///
+    /// Gọi mỗi lần vào một trang: ``next()`` chỉ hiện ad đã nằm sẵn trong kho, nên trang
+    /// nào không nạp trước là trang đó không bao giờ chèn được.
+    public func preloadInterludeNative() {
+        guard let placement = OnboardingAdPlacement.interlude[currentPage] else { return }
+        MonetAds.shared.preload(placement: placement)
     }
 
     /// Lùi một trang; đang ở trang đầu thì không làm gì.

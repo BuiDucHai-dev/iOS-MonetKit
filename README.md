@@ -57,7 +57,7 @@ Tầng quảng cáo (`Sources/MonetKit/Ads/`):
 | `AppOpenAdManager` | App open, tự coi ad quá 4 giờ là hết hạn |
 | `RewardedAdManager` | Rewarded, phần thưởng trả kèm trong `.dismissed(reward:)` |
 | `BannerAdManager` | Banner adaptive + view `MonetBannerAd` để gắn vào layout |
-| `NativeAdManager` | Nạp & giữ kho native ad; bố cục do app tự vẽ |
+| `NativeAdManager` | Nạp & giữ kho native ad; `MonetNativeAd` lo phần hiển thị |
 
 ## Cài đặt
 
@@ -276,13 +276,59 @@ if let banner = MonetAds.shared.banner("home_banner") {
     MonetBannerAd(manager: banner)
 }
 
-// Native: kit chỉ nạp & giữ kho, bố cục là của app
+// Native nhúng trong layout: view tự nạp, tự lấy ad, tự trả ad về kho
+MonetNativeAd(placement: "list_native")
+
+// Native toàn màn hình: đi qua show(), trả về giống hệt interstitial
+await MonetAds.shared.show(placement: "ads_splash_na")
+
+// Cần cầm ad tận tay thì manager vẫn mở
 await MonetAds.shared.native("list_native")?.load(count: 2)
 if let cached = MonetAds.shared.native("list_native")?.take() {
     render(cached.ad)
     // trả về kho khi màn hình gỡ đi, để lần sau dùng lại
     MonetAds.shared.native("list_native")?.release(cached)
 }
+```
+
+#### Giao diện native
+
+Native có ba dáng, chọn bằng `nativeStyle` trong `ad_config` — đổi dáng không phải build
+lại app:
+
+| `nativeStyle` | Case | Dùng ở đâu | Hiện thế nào |
+|---|---|---|---|
+| `320x190` (mặc định) | `.size190` | đáy màn, giữa list | thẻ ngang: icon + chữ + CTA |
+| `320x250` | `.size250` | onboarding, màn kết quả | thẻ dọc: media lớn + icon + chữ + CTA |
+| `fullScreen` | `.fullScreen` | thay interstitial | phủ kín màn, nút đóng hiện sau `closeDelay` |
+
+Tên case lấy theo chiều cao vì bề rộng luôn là 320. Thêm thiết kế mới thì thêm
+`case size300 = "320x300"` — không phải nghĩ nó "vừa" hay "lớn" hơn cái nào.
+
+Layout của cả ba dáng **cố định trong kit** (`MonetNativeDefaultAd`). App chỉ khai
+placement và dáng, không cắm giao diện riêng vào được — khác `MonetPaywallUI.bind`.
+
+```swift
+// Dáng lấy từ `nativeStyle` của placement
+MonetNativeAd(placement: "home_na")
+
+// Đè cứng dáng tại một chỗ
+MonetNativeAd(placement: "home_na", style: .size250)
+```
+
+Đổi lại quyền tuỳ biến là ba thứ không bao giờ sai: nhãn "Ad" luôn có, media luôn là
+`MediaView` thật của SDK, mọi asset đăng ký đúng outlet. Đó là ba lỗi policy hay gặp
+nhất khi mỗi app tự vẽ một kiểu — ad hiện ra mà không tính impression, tức không ra tiền.
+
+Layout tự hợp light/dark mode vì lấy màu hệ thống; nút CTA theo `.tint` của app, nên đổi
+`.tint` ở view gốc là đổi được màu nhấn.
+
+Dáng `fullScreen` cần một chỗ hiển thị ở view gốc, cạnh `.monetPaywallHost()`:
+
+```swift
+ContentView()
+    .monetPaywallHost()
+    .monetNativeAdHost()
 ```
 
 #### Cache & nạp lại
@@ -368,6 +414,7 @@ Một mảng phẳng, mỗi phần tử là một `AdUnit`:
 | `enable` | — | Thiếu là **bật**. Tắt riêng một vị trí mà không cần gỡ khỏi payload |
 | `timeoutSeconds` | — | Chỉ có nghĩa với 3 loại toàn màn hình. Thiếu là 10s |
 | `refreshSeconds` | — | Chỉ có nghĩa với banner/native. Thiếu là không tự nạp lại |
+| `nativeStyle` | — | Chỉ có nghĩa với native: `320x190` / `320x250` / `fullScreen`. Thiếu hoặc gõ sai là `320x190` |
 
 Khai `adUnitID` (một chuỗi) hay `adUnitIDs` (mảng) đều được — payload cũ chỉ có
 `adUnitID` vẫn chạy y nguyên. Thiếu `enable` thì mặc định **bật** — quên khai flag không
