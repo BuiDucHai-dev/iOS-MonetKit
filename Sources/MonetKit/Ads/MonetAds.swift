@@ -83,6 +83,32 @@ public final class MonetAds {
         isPresentingFullScreenAd = presentingCount > 0
     }
 
+    // MARK: - Khoảng cách giữa hai quảng cáo inter / app open
+
+    /// Cấu hình chung của tầng quảng cáo. Đổi bằng ``configure(settings:)``.
+    public private(set) var settings = AdSettings()
+
+    public func configure(settings: AdSettings) {
+        self.settings = settings
+    }
+
+    /// Thời điểm quảng cáo interstitial / app open gần nhất **đóng** — mốc tính
+    /// ``AdSettings/interAppOpenIntervalSeconds``.
+    @ObservationIgnored private var lastInterAppOpenDismissedAt: Date?
+
+    /// Chưa qua khoảng cách tối thiểu kể từ lần inter / app open trước — hai loại đó
+    /// đang phải nằm im. Interval bằng 0 thì không bao giờ chặn.
+    public var isInInterAppOpenCooldown: Bool {
+        let interval = settings.interAppOpenIntervalSeconds
+        guard interval > 0, let last = lastInterAppOpenDismissedAt else { return false }
+        return Date().timeIntervalSince(last) < interval
+    }
+
+    /// Một inter / app open vừa đóng — làm mới đồng hồ. `FullScreenAdCore` gọi.
+    func markInterAppOpenDismissed() {
+        lastInterAppOpenDismissedAt = Date()
+    }
+
     @ObservationIgnored private var interstitials: [String: InterstitialAdManager] = [:]
     @ObservationIgnored private var appOpens: [String: AppOpenAdManager] = [:]
     @ObservationIgnored private var rewardeds: [String: RewardedAdManager] = [:]
@@ -156,6 +182,7 @@ public final class MonetAds {
         case .remoteConfig:
             configure(units: AdRemoteConfig.current)
             configure(chains: AdRemoteConfig.currentChains)
+            configure(settings: AdRemoteConfig.currentSettings)
             return true
 
         case .kitFile:
@@ -168,6 +195,7 @@ public final class MonetAds {
         guard let file else { return false }
         configure(units: file.units)
         configure(chains: file.chains)
+        configure(settings: file.settings)
         return true
     }
 

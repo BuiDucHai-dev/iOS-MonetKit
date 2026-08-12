@@ -44,6 +44,13 @@ final class FullScreenAdCore {
     /// Thời hạn dùng của ad sau khi nạp. `nil` là không hết hạn.
     private let validity: TimeInterval?
 
+    /// Có tham gia luật khoảng cách ``AdSettings/interAppOpenIntervalSeconds`` không.
+    ///
+    /// Interstitial và app open bật (hai loại chen ngang không do người dùng chọn);
+    /// rewarded tắt — người dùng chủ động bấm xem thì phải được xem, và lượt xem đó
+    /// cũng không làm mới đồng hồ của hai loại kia.
+    private let respectsAdInterval: Bool
+
     private var prepared: PreparedFullScreenAd?
     private var loadedAt: Date?
     private var loadTask: Task<Bool, Never>?
@@ -67,11 +74,13 @@ final class FullScreenAdCore {
         adUnitIDs: [String],
         timeout: TimeInterval,
         validity: TimeInterval? = nil,
+        respectsAdInterval: Bool = false,
         load: @escaping Load
     ) {
         self.adUnitIDs = adUnitIDs
         self.timeout = timeout
         self.validity = validity
+        self.respectsAdInterval = respectsAdInterval
         self.loadAd = load
     }
 
@@ -181,6 +190,10 @@ final class FullScreenAdCore {
             return .failedToPresent("Paywall đang hiển thị.")
         }
 
+        if respectsAdInterval, MonetAds.shared.isInInterAppOpenCooldown {
+            return .failedToPresent("Chưa qua khoảng cách tối thiểu giữa hai quảng cáo.")
+        }
+
         guard isReady, let prepared else {
             // Giữ ad hết hạn lại chẳng để làm gì.
             if self.prepared != nil { discard() }
@@ -223,6 +236,13 @@ final class FullScreenAdCore {
         showContinuation = nil
         proxy.clearShowHandlers()
         MonetAds.shared.endPresentingFullScreen()
+
+        // Chỉ lượt hiện *thành công* mới làm mới đồng hồ khoảng cách — present hỏng
+        // thì người dùng chưa thấy gì, không có lý do bắt lượt sau chờ.
+        if respectsAdInterval, case .dismissed = result {
+            MonetAds.shared.markInterAppOpenDismissed()
+        }
+
         continuation.resume(returning: result)
     }
 }

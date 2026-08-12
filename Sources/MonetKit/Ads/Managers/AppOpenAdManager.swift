@@ -33,7 +33,8 @@ public final class AppOpenAdManager {
         self.core = FullScreenAdCore(
             adUnitIDs: unit.usableAdUnitIDs,
             timeout: unit.resolvedTimeout,
-            validity: Self.validityDuration
+            validity: Self.validityDuration,
+            respectsAdInterval: true
         ) { adUnitID, proxy in
             let ad = try await AppOpenAd.load(with: adUnitID, request: Request())
             ad.fullScreenContentDelegate = proxy

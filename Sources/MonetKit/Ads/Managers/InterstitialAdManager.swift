@@ -33,7 +33,8 @@ public final class InterstitialAdManager {
         self.adUnitIDs = unit.usableAdUnitIDs
         self.core = FullScreenAdCore(
             adUnitIDs: unit.usableAdUnitIDs,
-            timeout: unit.resolvedTimeout
+            timeout: unit.resolvedTimeout,
+            respectsAdInterval: true
         ) { adUnitID, proxy in
             let ad = try await InterstitialAd.load(with: adUnitID, request: Request())
             ad.fullScreenContentDelegate = proxy

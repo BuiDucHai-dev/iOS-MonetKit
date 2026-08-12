@@ -28,13 +28,21 @@ public enum AdRemoteConfig {
         RemoteConfigService.decode([String: AdChain].self, for: MonetConfig.adChainConfigKey) ?? [:]
     }
 
-    /// Nạp danh mục và bảng kịch bản từ Remote Config, đẩy thẳng vào ``MonetAds``.
+    /// Cấu hình chung hiện hành (key `ad_settings`).
+    /// Thiếu key hoặc JSON sai thì mọi giá trị về mặc định.
+    public static var currentSettings: AdSettings {
+        RemoteConfigService.decode(AdSettings.self, for: MonetConfig.adSettingsKey) ?? AdSettings()
+    }
+
+    /// Nạp danh mục, bảng kịch bản và cấu hình chung từ Remote Config, đẩy thẳng vào
+    /// ``MonetAds``.
     @MainActor
     @discardableResult
     public static func loadAndApply() -> [AdUnit] {
         let units = current
         MonetAds.shared.configure(units: units)
         MonetAds.shared.configure(chains: currentChains)
+        MonetAds.shared.configure(settings: currentSettings)
         return units
     }
 

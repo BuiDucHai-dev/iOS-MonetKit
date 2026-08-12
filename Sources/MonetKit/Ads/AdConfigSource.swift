@@ -50,18 +50,23 @@ public struct AdConfigFile: Decodable, Sendable {
     /// Kịch bản theo màn, khoá là tên màn (`"splash"`, `"resume"`...).
     public let chains: [String: AdChain]
 
+    /// Cấu hình chung của tầng quảng cáo (key `ad_settings`). Thiếu thì toàn mặc định.
+    public let settings: AdSettings
+
     /// Tên file mặc định ship kèm kit.
     public static let defaultName = "AdsConfig"
 
     enum CodingKeys: String, CodingKey {
         case units = "ad_config"
         case chains = "ad_chain_config"
+        case settings = "ad_settings"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.units = try container.decodeIfPresent([AdUnit].self, forKey: .units) ?? []
         self.chains = try container.decodeIfPresent([String: AdChain].self, forKey: .chains) ?? [:]
+        self.settings = try container.decodeIfPresent(AdSettings.self, forKey: .settings) ?? AdSettings()
     }
 
     /// Đọc file từ bundle. Thiếu file hoặc JSON sai thì trả `nil` và in lý do —
