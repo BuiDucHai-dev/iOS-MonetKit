@@ -1,5 +1,8 @@
 {
-  "_note": "File DEMO. Nguon that la Firebase Remote Config (AdConfigSource.remoteConfig) voi dung hai khoa duoi day. File nay de dung & thu luong offline — sua roi chay lai la thay ngay. Ad Unit ID dang la ID TEST cua Google.",
+  "_note": "File DEMO. Nguon that la Firebase Remote Config (AdConfigSource.remoteConfig) voi dung ba khoa duoi day. File nay de dung & thu luong offline — sua roi chay lai la thay ngay. Ad Unit ID dang la ID TEST cua Google.",
+  "ad_settings": {
+    "interAppOpenIntervalSeconds": 10
+  },
   "ad_chain_config": {
     "splash": {
       "order": [
@@ -53,7 +56,8 @@
         "ca-app-pub-6535712778778471/3763926669",
         "ca-app-pub-6535712778778471/2786841200"
       ],
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "resume_open",
@@ -75,7 +79,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x250",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "language1_na",
@@ -86,7 +91,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x250",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "language2_na",
@@ -97,7 +103,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x250",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "ob1_na",
@@ -108,7 +115,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x190",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "obfull_na",
@@ -130,7 +138,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x250",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "ob3_na",
@@ -141,7 +150,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x250",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "ob_in",
@@ -162,7 +172,8 @@
         "ca-app-pub-6535712778778471/1208814466",
         "ca-app-pub-6535712778778471/2786841200"
       ],
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "home_na",
@@ -173,7 +184,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x136",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "inapp_in",
@@ -204,7 +216,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x190",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "keyboard_ban",
@@ -214,7 +227,8 @@
         "ca-app-pub-6535712778778471/9571881021",
         "ca-app-pub-6535712778778471/2786841200"
       ],
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "result_na",
@@ -225,7 +239,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x136",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "result_ban",
@@ -235,7 +250,8 @@
         "ca-app-pub-6535712778778471/5541387661",
         "ca-app-pub-6535712778778471/2786841200"
       ],
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "createqr_na",
@@ -246,7 +262,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x136",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "createbar_na",
@@ -257,7 +274,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x136",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "hisscan_na",
@@ -268,7 +286,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x136",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     },
     {
       "placement": "hiscreated_na",
@@ -279,7 +298,8 @@
         "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x136",
-      "enable": true
+      "enable": true,
+      "refreshSeconds": 15
     }
   ]
 }
