@@ -41,11 +41,15 @@ public final class MonetResumeAds {
     /// này vừa bị nhả khỏi kho — phải nạp lại thì lần sau nó mới còn là một mắt xích.
     @ObservationIgnored private var lastShownPlacement: String?
 
-    /// Đã bỏ qua lượt `didBecomeActive` của chính lần khởi động chưa — splash lo phần
-    /// quảng cáo ở đó, resume không được chen vào.
+    /// App đã thật sự xuống nền kể từ lượt active gần nhất chưa.
     ///
-    /// ``start()`` đặt cờ này theo trạng thái app tại thời điểm gọi, xem lý do ở đó.
-    @ObservationIgnored private var didSeeFirstActivation = false
+    /// `didBecomeActive` một mình không đủ để nhận ra "người dùng quay lại app": nó nổ
+    /// cả sau những lượt app **chưa từng rời màn hình** — alert hệ thống (ATT, quyền
+    /// thông báo), hộp mua của StoreKit trong paywall, kéo Control Center. Chèn ad vào
+    /// những lượt đó là chèn giữa chừng một thao tác — lần đầu từ onboarding vào màn
+    /// chính mà dính alert quyền là bị một app open vô cớ. Nên chỉ lượt active có
+    /// `didEnterBackground` đứng trước mới được tính.
+    @ObservationIgnored private var didEnterBackground = false
 
     /// Lúc rời app có đang hiện quảng cáo không.
     ///
@@ -61,12 +65,6 @@ public final class MonetResumeAds {
         guard !isRunning else { return }
         isRunning = true
 
-        // Gọi lúc app **đang active** (trường hợp thường: từ `onAppear` của màn chính,
-        // tức là sau splash) thì lượt `didBecomeActive` của lần khởi động đã trôi qua từ
-        // lâu — notification đầu tiên nhận được sẽ là lần quay lại thật, và không được
-        // bỏ qua. Chỉ khi start lúc app chưa active mới cần chừa lượt đầu.
-        didSeeFirstActivation = UIApplication.shared.applicationState == .active
-
         let center = NotificationCenter.default
 
         observers.append(
@@ -76,6 +74,16 @@ public final class MonetResumeAds {
                 queue: .main
             ) { _ in
                 MainActor.assumeIsolated { MonetResumeAds.shared.handleWillResignActive() }
+            }
+        )
+
+        observers.append(
+            center.addObserver(
+                forName: UIApplication.didEnterBackgroundNotification,
+                object: nil,
+                queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { MonetResumeAds.shared.didEnterBackground = true }
             }
         )
 
@@ -141,10 +149,12 @@ public final class MonetResumeAds {
         let cameBackFromAd = wasPresentingAdWhenLeaving
         wasPresentingAdWhenLeaving = false
 
-        guard didSeeFirstActivation else {
-            didSeeFirstActivation = true
-            return
-        }
+        // Chưa từng xuống nền thì đây không phải "quay lại app": chỉ là app active lại
+        // sau một alert hệ thống, hộp StoreKit, hay chính lần khởi động — xem
+        // ``didEnterBackground``. Lần khởi động cũng rơi vào đây nên không cần cờ riêng
+        // cho lượt đầu.
+        guard didEnterBackground else { return }
+        didEnterBackground = false
 
         guard shouldShowOnActivation(cameBackFromAd: cameBackFromAd) else {
             // Lượt này bỏ qua, nhưng vẫn là dịp để bù ad thiếu hoặc thay ad đã hết hạn.
