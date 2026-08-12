@@ -57,4 +57,30 @@ public enum OnboardingAdPlacement {
     public static let interlude: [Int: String] = [
         0: "obfull_na"
     ]
+
+    /// Vị trí nạp sẵn khi **vào** một trang, khoá theo chỉ số trang 0-based.
+    ///
+    /// Nguyên tắc xếp: mỗi trang nạp trước quảng cáo sẽ cần ở **bước kế tiếp** — thời
+    /// gian người dùng đọc trang hiện tại chính là thời gian nạp:
+    ///
+    /// - Trang 0 nạp `obfull_na` (chèn giữa khi rời chính trang này) và `ob2_na`
+    ///   (native nhúng của trang sau).
+    /// - Trang 1 nạp `ob3_na` — native nhúng của trang sau.
+    /// - Trang 2 nạp `ob_in` — interstitial chèn ngay sau khi paywall cuối onboarding
+    ///   đóng, xem ``finishInterstitial``.
+    ///
+    /// Không nạp `ob1_na` ở đây: trang 0 là trang mở màn, native của chính nó do
+    /// ``MonetNativeAd`` tự nạp lúc hiện lên (muốn sớm hơn thì nạp từ splash).
+    public static let preload: [Int: [String]] = [
+        0: ["obfull_na", "ob2_na"],
+        1: ["ob3_na"],
+        2: ["ob_in"]
+    ]
+
+    /// Interstitial chèn ngay sau khi paywall cuối onboarding đóng.
+    ///
+    /// Chỉ hiện khi ad đã nằm sẵn trong kho (nạp từ trang 2 theo ``preload``) — chưa có
+    /// thì kết thúc luôn, không bắt người dùng chờ nạp. Onboarding không khai paywall thì
+    /// không có mốc "đóng paywall" nào, interstitial cũng không chèn.
+    public static let finishInterstitial = "ob_in"
 }

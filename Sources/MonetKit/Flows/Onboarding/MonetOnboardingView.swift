@@ -50,7 +50,7 @@ public struct MonetOnboardingView<Content: View>: View {
         }
         // Nạp sẵn native chèn giữa ngay khi vào trang: lúc người dùng bấm sang trang sau,
         // ad phải đã nằm trong kho thì mới chèn được.
-        .task(id: viewModel.currentPage) { viewModel.preloadInterludeNative() }
+        .task(id: viewModel.currentPage) { viewModel.preloadAds() }
         .onChange(of: viewModel.isFinished) { _, finished in
             if finished { onFinish() }
         }

@@ -4,17 +4,42 @@
 //
 
 import XCTest
+import Combine
 @testable import MonetKit
 
 final class OnboardingTests: XCTestCase {
 
-    /// `paywallPlacement` rỗng để `finish()` chốt xong ngay trong cùng một turn —
-    /// có placement thì nó phải đi qua `PaywallManager` và một `Task`.
+    /// `paywallPlacement` rỗng để `finish()` không phải đi qua `PaywallManager` —
+    /// nhánh đó vẫn async (chèn interstitial kết thúc) nên kiểm tra bằng
+    /// ``waitUntilFinished(_:)``, không assert `isFinished` ngay được.
     @MainActor
     private func makeViewModel(totalPage: Int = 3) -> OnboardingViewModel {
         OnboardingViewModel(
             config: OnboardingFlowConfig(totalPage: totalPage, paywallPlacement: "")
         )
+    }
+
+    /// Chờ `isFinished` bật lên. `finish()` chạy qua một `Task` (mở paywall, chèn
+    /// interstitial) nên cờ này không bao giờ bật ngay trong cùng một turn.
+    ///
+    /// Trong môi trường test không có placement nào được khai, chuỗi ad kết thúc trả
+    /// về ngay — timeout 2s là quá rộng rãi.
+    @MainActor
+    private func waitUntilFinished(
+        _ viewModel: OnboardingViewModel,
+        timeout: TimeInterval = 2,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let finished = expectation(description: "onboarding finished")
+        let cancellable = viewModel.$isFinished
+            .filter { $0 }
+            .first()
+            .sink { _ in finished.fulfill() }
+        defer { cancellable.cancel() }
+
+        wait(for: [finished], timeout: timeout)
+        XCTAssertTrue(viewModel.isFinished, file: file, line: line)
     }
 
     @MainActor
@@ -36,7 +61,7 @@ final class OnboardingTests: XCTestCase {
         XCTAssertFalse(viewModel.isFinished)
 
         viewModel.next()
-        XCTAssertTrue(viewModel.isFinished)
+        waitUntilFinished(viewModel)
         XCTAssertEqual(viewModel.currentPage, 2, "Trang cuối không được nhảy quá phạm vi")
     }
 
@@ -59,7 +84,7 @@ final class OnboardingTests: XCTestCase {
         let viewModel = makeViewModel()
 
         viewModel.skip()
-        XCTAssertTrue(viewModel.isFinished)
+        waitUntilFinished(viewModel)
     }
 
     @MainActor
@@ -70,7 +95,7 @@ final class OnboardingTests: XCTestCase {
         XCTAssertTrue(viewModel.isLastPage)
 
         viewModel.next()
-        XCTAssertTrue(viewModel.isFinished)
+        waitUntilFinished(viewModel)
         XCTAssertEqual(viewModel.currentPage, 0)
     }
 
