@@ -15,7 +15,9 @@
       "placement": "ads_splash",
       "format": "appOpen",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/5575463023"
+        "ca-app-pub-6535712778778471/6920306147",
+        "ca-app-pub-6535712778778471/5607224471",
+        "ca-app-pub-6535712778778471/5520961548"
       ],
       "timeoutSeconds": 8,
       "enable": true
@@ -24,7 +26,9 @@
       "placement": "ads_splash_inter",
       "format": "interstitial",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/4411468910"
+        "ca-app-pub-6535712778778471/5798796163",
+        "ca-app-pub-6535712778778471/3172632828",
+        "ca-app-pub-6535712778778471/8147124886"
       ],
       "timeoutSeconds": 8,
       "enable": true
@@ -33,7 +37,9 @@
       "placement": "ads_splash_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/3494966371",
+        "ca-app-pub-6535712778778471/4681843976",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
       "timeoutSeconds": 8,
       "nativeStyle": "fullScreen",
@@ -43,7 +49,9 @@
       "placement": "splash_ban",
       "format": "banner",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/2934735716"
+        "ca-app-pub-6535712778778471/1773288221",
+        "ca-app-pub-6535712778778471/3763926669",
+        "ca-app-pub-6535712778778471/2786841200"
       ],
       "enable": true
     },
@@ -51,34 +59,20 @@
       "placement": "resume_open",
       "format": "appOpen",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/5575463023"
+        "ca-app-pub-6535712778778471/4294142807",
+        "ca-app-pub-6535712778778471/1428306311",
+        "ca-app-pub-6535712778778471/5520961548"
       ],
       "timeoutSeconds": 4,
-      "enable": true
-    },
-    {
-      "placement": "resume_inter",
-      "format": "interstitial",
-      "adUnitIDs": [
-        "ca-app-pub-3940256099942544/4411468910"
-      ],
-      "timeoutSeconds": 4,
-      "enable": true
-    },
-    {
-      "placement": "resume_na",
-      "format": "native",
-      "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
-      ],
-      "nativeStyle": "fullScreen",
       "enable": true
     },
     {
       "placement": "language_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/8646792100",
+        "ca-app-pub-6535712778778471/7992185981",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x250",
       "enable": true
@@ -87,7 +81,9 @@
       "placement": "language1_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/2047107625",
+        "ca-app-pub-6535712778778471/9742598967",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x250",
       "enable": true
@@ -96,7 +92,9 @@
       "placement": "language2_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/7582651128",
+        "ca-app-pub-6535712778778471/3586037116",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x250",
       "enable": true
@@ -105,8 +103,9 @@
       "placement": "ob1_na",
       "format": "native",
       "adUnitIDs": [
-          "ca-app-pub-3940256099942544/3986624511-sai",
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/9768302087",
+        "ca-app-pub-6535712778778471/4515975405",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x190",
       "enable": true
@@ -115,8 +114,9 @@
       "placement": "obfull_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511-sai",
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/1698240379",
+        "ca-app-pub-6535712778778471/6758995363",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "fullScreen",
       "enable": true
@@ -125,7 +125,9 @@
       "placement": "ob2_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/5983869668",
+        "ca-app-pub-6535712778778471/1889812067",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x250",
       "enable": true
@@ -134,7 +136,9 @@
       "placement": "ob3_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/9356258600",
+        "ca-app-pub-6535712778778471/5637485382",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x250",
       "enable": true
@@ -143,7 +147,9 @@
       "placement": "ob_in",
       "format": "interstitial",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/4411468910"
+        "ca-app-pub-6535712778778471/1859551155",
+        "ca-app-pub-6535712778778471/3172632828",
+        "ca-app-pub-6535712778778471/8147124886"
       ],
       "timeoutSeconds": 8,
       "enable": true
@@ -152,7 +158,9 @@
       "placement": "home_ban",
       "format": "banner",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/2934735716"
+        "ca-app-pub-6535712778778471/1315096992",
+        "ca-app-pub-6535712778778471/1208814466",
+        "ca-app-pub-6535712778778471/2786841200"
       ],
       "enable": true
     },
@@ -160,16 +168,20 @@
       "placement": "home_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/9193587012",
+        "ca-app-pub-6535712778778471/7880505348",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
-      "nativeStyle": "320x190",
+      "nativeStyle": "320x136",
       "enable": true
     },
     {
       "placement": "inapp_in",
       "format": "interstitial",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/4411468910"
+        "ca-app-pub-6535712778778471/1859551155",
+        "ca-app-pub-6535712778778471/3172632828",
+        "ca-app-pub-6535712778778471/8147124886"
       ],
       "timeoutSeconds": 8,
       "enable": true
@@ -178,7 +190,7 @@
       "placement": "reward",
       "format": "rewarded",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/1712485313"
+        "ca-app-pub-6535712778778471/2236322655"
       ],
       "timeoutSeconds": 10,
       "enable": true
@@ -187,7 +199,9 @@
       "placement": "setting_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/8810443631",
+        "ca-app-pub-6535712778778471/3174973577",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
       "nativeStyle": "320x190",
       "enable": true
@@ -196,7 +210,9 @@
       "placement": "keyboard_ban",
       "format": "banner",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/2934735716"
+        "ca-app-pub-6535712778778471/8235728565",
+        "ca-app-pub-6535712778778471/9571881021",
+        "ca-app-pub-6535712778778471/2786841200"
       ],
       "enable": true
     },
@@ -204,16 +220,20 @@
       "placement": "result_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/6731075204",
+        "ca-app-pub-6535712778778471/5417993532",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
-      "nativeStyle": "320x250",
+      "nativeStyle": "320x136",
       "enable": true
     },
     {
       "placement": "result_ban",
       "format": "banner",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/2934735716"
+        "ca-app-pub-6535712778778471/3681511084",
+        "ca-app-pub-6535712778778471/5541387661",
+        "ca-app-pub-6535712778778471/2786841200"
       ],
       "enable": true
     },
@@ -221,53 +241,44 @@
       "placement": "createqr_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/8415809500",
+        "ca-app-pub-6535712778778471/2165515368",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
-      "nativeStyle": "320x190",
+      "nativeStyle": "320x136",
       "enable": true
     },
     {
       "placement": "createbar_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/2642213428",
+        "ca-app-pub-6535712778778471/9852433693",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
-      "nativeStyle": "320x190",
+      "nativeStyle": "320x136",
       "enable": true
     },
     {
       "placement": "hisscan_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/8539352021",
+        "ca-app-pub-6535712778778471/3426940770",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
-      "nativeStyle": "320x190",
+      "nativeStyle": "320x136",
       "enable": true
     },
     {
       "placement": "hiscreated_na",
       "format": "native",
       "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
+        "ca-app-pub-6535712778778471/8850657842",
+        "ca-app-pub-6535712778778471/1329131750",
+        "ca-app-pub-6535712778778471/9923240984"
       ],
-      "nativeStyle": "320x190",
-      "enable": true
-    },
-    {
-      "placement": "hisdetail_na",
-      "format": "native",
-      "adUnitIDs": [
-        "ca-app-pub-3940256099942544/3986624511"
-      ],
-      "nativeStyle": "320x190",
-      "enable": true
-    },
-    {
-      "placement": "hisdetail_ban",
-      "format": "banner",
-      "adUnitIDs": [
-        "ca-app-pub-3940256099942544/2934735716"
-      ],
+      "nativeStyle": "320x136",
       "enable": true
     }
   ]

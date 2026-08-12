@@ -12,6 +12,8 @@ import Foundation
 /// ra được nhiều hình dạng. Mỗi dáng ở đây là một thiết kế riêng, không phải một tham số
 /// co giãn:
 ///
+/// - ``size136`` — banner ngang 320×136, media 120×120 bên trái. Chỗ chật: đáy màn, xen
+///   giữa nội dung.
 /// - ``size190`` — thẻ 320×190 nhúng trong layout. Đáy màn, giữa list.
 /// - ``size250`` — thẻ 320×250 nhúng trong layout, media chiếm phần lớn diện tích.
 ///   Onboarding, màn kết quả — chỗ có nhiều đất trống.
@@ -24,6 +26,7 @@ import Foundation
 /// của code màn hình — đổi dáng để A/B test thì không phải build lại app.
 public enum NativeAdStyle: String, Codable, Sendable, CaseIterable {
 
+    case size136 = "320x136"
     case size190 = "320x190"
     case size250 = "320x250"
     case fullScreen
@@ -31,13 +34,10 @@ public enum NativeAdStyle: String, Codable, Sendable, CaseIterable {
     /// Hiện dưới dạng phủ kín màn hình, không nhúng vào layout.
     public var isFullScreen: Bool { self == .fullScreen }
 
-    /// Chiều cao thật của thẻ, dùng lúc chưa có ad để layout không nhảy.
-    ///
-    /// Không khớp con số trong tên case: tên lấy theo khổ ad unit khai trên AdMob, còn số
-    /// này là chiều cao thiết kế đo được — ``size190`` là 8+40+8+120+8+40+8, ``size250``
-    /// là 8+142+8+40+8+40+8. ``fullScreen`` không có số này vì không nằm trong layout.
+
     public var placeholderHeight: CGFloat {
         switch self {
+        case .size136:    return 136
         case .size190:    return 232
         case .size250:    return 254
         case .fullScreen: return 0
@@ -55,6 +55,7 @@ public enum NativeAdStyle: String, Codable, Sendable, CaseIterable {
             .replacingOccurrences(of: " ", with: "")
 
         switch key {
+        case "320x136", "136":                 self = .size136
         case "320x190", "190":                 self = .size190
         case "320x250", "250":                 self = .size250
         case "fullscreen", "full", "fullsize": self = .fullScreen

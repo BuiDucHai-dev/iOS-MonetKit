@@ -25,6 +25,7 @@ public struct MonetNativeDefaultAd: View {
 
     public var body: some View {
         switch context.style {
+        case .size136:    MonetNativeAd320x136(context: context)
         case .size190:    MonetNativeAd320x190(context: context)
         case .size250:    MonetNativeAd320x250(context: context)
         case .fullScreen: MonetNativeFullScreenAd(context: context)
@@ -207,6 +208,20 @@ public struct MonetNativeAdPlaceholder: View {
 
     public var body: some View {
         switch style {
+        case .size136:
+            // Cùng số đo với ``MonetNativeAd320x136``: media trái, cột chữ + nút phải.
+            HStack(spacing: 8) {
+                block(width: 120, height: 120, radius: 2)
+                VStack(alignment: .leading, spacing: 9) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        block(width: 100, height: 19, radius: 4)
+                        block(height: 32, radius: 4)
+                    }
+                    block(height: 34, radius: 16)
+                }
+            }
+            .padding(8)
+
         case .size190:
             // Cùng số đo với ``MonetNativeAd320x190`` để lúc ad về, layout quanh nó không
             // phải giãn ra thêm một nhịp.
