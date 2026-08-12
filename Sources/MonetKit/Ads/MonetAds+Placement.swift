@@ -34,6 +34,34 @@ public extension MonetAds {
         }
     }
 
+    /// Ép nạp **lứa mới** cho một vị trí, kể cả khi trong kho đang có ad dùng được.
+    ///
+    /// Khác ``preload(placement:)`` ở chỗ đó: `preload` thấy còn ad là thôi, còn hàm này
+    /// luôn chạy lại thác nước từ id đầu. Dùng khi có một mốc trong màn hình đáng đổi
+    /// quảng cáo — người dùng vừa thao tác xong một việc chẳng hạn.
+    ///
+    /// Nạp hỏng thì **giữ nguyên ad đang hiện**, không để chỗ đặt trống.
+    ///
+    /// Ba loại toàn màn hình không có khái niệm "đổi ad đang hiện" — với chúng đây chỉ là
+    /// ``preload(placement:)``.
+    func reload(placement: String) {
+        guard let unit = unit(for: placement) else { return }
+
+        switch unit.format {
+        case .native:
+            if let m = native(placement) { Task { await m.refreshNow() } }
+        case .banner:
+            banner(placement)?.reload()
+        case .appOpen, .interstitial, .rewarded:
+            preload(placement: placement)
+        }
+    }
+
+    /// Nạp lứa mới cho nhiều vị trí một lượt.
+    func reload(placements: [String]) {
+        placements.forEach { reload(placement: $0) }
+    }
+
     /// Vị trí đã có ad sẵn, hiện được ngay.
     func isReady(placement: String) -> Bool {
         guard let unit = unit(for: placement) else { return false }

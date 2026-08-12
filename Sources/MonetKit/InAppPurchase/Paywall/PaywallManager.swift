@@ -44,6 +44,11 @@ public final class PaywallManager {
             return false
         }
 
+        guard !MonetAds.shared.isPresentingFullScreenAd else {
+            onClose()
+            return false
+        }
+
         let catalog = IAPRemoteConfig.current
         let config = catalog.config(for: placement)   // thiếu placement thì rơi về entry "default"
 

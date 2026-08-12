@@ -40,6 +40,14 @@ public final class MonetNativeFullScreen {
         guard continuation == nil else {
             return .failedToPresent("Đang có một native toàn màn hình khác hiển thị.")
         }
+        guard !MonetAds.shared.isPresentingFullScreenAd else {
+            return .failedToPresent("Đang có một quảng cáo toàn màn hình khác hiển thị.")
+        }
+        guard !PaywallManager.shared.isPaywallShowing else {
+            return .failedToPresent("Paywall đang hiển thị.")
+        }
+
+        MonetAds.shared.beginPresentingFullScreen()
 
         return await withCheckedContinuation { continuation in
             self.continuation = continuation
@@ -53,6 +61,7 @@ public final class MonetNativeFullScreen {
         guard let continuation else { return }
         self.continuation = nil
         self.current = nil
+        MonetAds.shared.endPresentingFullScreen()
         continuation.resume(returning: .dismissed(reward: nil))
     }
 }
@@ -69,14 +78,31 @@ private struct NativeFullScreenHostModifier: ViewModifier {
 
     private var presenter: MonetNativeFullScreen { .shared }
 
+    private var ads: MonetAds { .shared }
+
     func body(content: Content) -> some View {
-        content.overlay {
-            if let request = presenter.current {
-                NativeFullScreenLayer(request: request)
-                    .transition(.opacity)
+        content
+            // Tấm chắn trắng phủ kín UI app trong lúc có ad toàn màn hình — che banner /
+            // native đang nhúng trong layout để không dính lỗi policy "ad đè ad".
+            //
+            // Nằm **trên** UI app nhưng **dưới** view controller mà SDK present, nên chỉ
+            // che nội dung phía sau chứ không che chính quảng cáo. Với native toàn màn
+            // hình, tấm chắn nằm dưới ``NativeFullScreenLayer`` ở overlay kế tiếp.
+            .overlay {
+                if ads.isPresentingFullScreenAd {
+                    Color.white
+                        .ignoresSafeArea()
+                        .transition(.opacity)
+                }
             }
-        }
-        .animation(.easeInOut(duration: 0.2), value: presenter.current?.id)
+            .overlay {
+                if let request = presenter.current {
+                    NativeFullScreenLayer(request: request)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: ads.isPresentingFullScreenAd)
+            .animation(.easeInOut(duration: 0.2), value: presenter.current?.id)
     }
 }
 

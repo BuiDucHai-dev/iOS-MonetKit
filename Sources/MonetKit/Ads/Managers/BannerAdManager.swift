@@ -51,11 +51,14 @@ final class BannerAdDelegateProxy: NSObject, BannerViewDelegate {
 /// từ lúc nạp xong — ad chưa ai xem thì không bị thay bằng ad khác. Rời màn hình thì
 /// đồng hồ dừng (``pauseRefresh()``).
 ///
-/// Kích thước dùng anchored adaptive banner theo bề ngang chỗ đặt — đúng khuyến nghị
-/// hiện tại của AdMob, thay cho banner 320×50 cố định.
+/// Kích thước là **full width, cao 50**: chạy hết bề ngang màn hình, chiều cao cố định.
 @MainActor
 @Observable
 public final class BannerAdManager {
+
+    /// Chiều cao cố định của mọi banner. Ad size là full width nên chỉ còn số này quyết
+    /// định chỗ mà layout phải chừa.
+    public static let bannerHeight: CGFloat = 50
 
     public let placement: String
     public let adUnitIDs: [String]
@@ -79,7 +82,7 @@ public final class BannerAdManager {
     public private(set) var isDisplayed: Bool = false
 
     /// Chiều cao chỗ đặt banner, để layout chừa sẵn đúng khoảng trống.
-    public private(set) var height: CGFloat = 50
+    public private(set) var height: CGFloat = BannerAdManager.bannerHeight
 
     @ObservationIgnored private let proxy = BannerAdDelegateProxy()
     @ObservationIgnored private var bannerView: BannerView?
@@ -125,23 +128,25 @@ public final class BannerAdManager {
     /// `BannerView` dùng cho bề ngang cho trước.
     ///
     /// Bề ngang không đổi thì trả lại đúng view cũ kèm ad cũ — không nạp lại gì. Đổi bề
-    /// ngang (xoay máy, split view) thì phải dựng lại view với ad size mới, vì AdMob tính
-    /// adaptive size theo chiều ngang.
+    /// ngang (xoay máy, split view) thì dựng lại view: ad size tuy không tính theo `width`
+    /// nữa, nhưng bề ngang thật đổi thì ad đang vẽ cũng không còn vừa.
     func bannerView(width: CGFloat, rootViewController: UIViewController?) -> BannerView {
         if let bannerView, loadedWidth == width {
             return bannerView
         }
 
-        // `largeAnchoredAdaptiveBanner` là bản thay thế cho
-        // `currentOrientationAnchoredAdaptiveBanner`, đã deprecated từ SDK 13.
-        let adSize = largeAnchoredAdaptiveBanner(width: width)
+        // Full width, cao cố định: `fullWidthPortrait` khai bề ngang là `kGADFullWidth`
+        // nên SDK tự lấy bề ngang màn hình, không cần truyền số đo vào.
+        let adSize = fullWidthPortrait(height: Self.bannerHeight)
         let view = BannerView(adSize: adSize)
         view.delegate = proxy
         view.rootViewController = rootViewController ?? MonetPresenter.topViewController()
 
         bannerView = view
         loadedWidth = width
-        height = cgSize(for: adSize).height
+        // Không lấy từ `cgSize(for:)`: với full width thì bề ngang trả về là `kGADFullWidth`
+        // (số âm), chỉ chiều cao là số thật.
+        height = Self.bannerHeight
 
         // View mới thì ad cũ không còn, phải nạp lại từ đầu thác nước.
         //
@@ -162,6 +167,14 @@ public final class BannerAdManager {
     /// banner sẽ không bao giờ tự nạp lại.
     public func markDisplayed() {
         isDisplayed = true
+
+        // Lần trước hỏng thì thử lại ngay khi chỗ đặt quay lại màn hình. Không có bước
+        // này thì một vị trí đã thu về 0 chiều cao sẽ nằm im tới lúc app khởi động lại —
+        // `refreshSeconds` không phải vị trí nào cũng khai.
+        if state.isFailed, !hasLoadedAd {
+            startLoad(fromTop: true)
+        }
+
         scheduleRefresh()
     }
 
@@ -250,6 +263,12 @@ public final class BannerAdManager {
 
 /// Chỗ đặt banner trong SwiftUI. Tự đo bề ngang, chừa đúng chiều cao của ad size, và
 /// bật/tắt đồng hồ nạp lại theo vòng đời của chính nó.
+///
+/// Chỗ đặt **luôn giữ đúng 50pt** chừng nào vị trí còn bật: nạp hỏng thì để trống chỗ đó
+/// chứ không khép lại, vì lần nạp sau có thể mang ad về và layout không được giật.
+///
+/// Ẩn hẳn là việc của ``MonetAds/bannerView(placement:)`` — nó trả `nil` khi vị trí chưa
+/// khai, `enable: false`, hoặc user đã mua premium, và lúc đó app không dựng view này.
 public struct MonetBannerAd: View {
 
     private let manager: BannerAdManager

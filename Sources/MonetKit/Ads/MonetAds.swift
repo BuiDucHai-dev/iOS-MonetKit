@@ -59,6 +59,30 @@ public final class MonetAds {
         respectsPremium && StoreKitManager.shared.isPremium
     }
 
+    /// Đang có một quảng cáo che kín màn hình: app open, interstitial, rewarded, hoặc
+    /// native toàn màn hình.
+    ///
+    /// ``MonetResumeAds`` đọc cờ này để không chèn thêm ad lúc màn hình đã có một cái —
+    /// và quan trọng hơn, để nhận ra lần app quay lại là do người dùng vừa bấm vào quảng
+    /// cáo rồi từ App Store trở về, chứ không phải một phiên mới.
+    public private(set) var isPresentingFullScreenAd: Bool = false
+
+    /// Đếm chứ không phải cờ bật/tắt: một lượt present có thể chồng lên lượt khác đúng
+    /// vào lúc chuyển tiếp, và cờ đơn sẽ tắt sớm ngay giữa lượt còn lại.
+    @ObservationIgnored private var presentingCount = 0
+
+    /// Đánh dấu bắt đầu một lượt hiển thị che kín màn hình.
+    func beginPresentingFullScreen() {
+        presentingCount += 1
+        isPresentingFullScreenAd = true
+    }
+
+    /// Đánh dấu kết thúc. Ghép cặp với ``beginPresentingFullScreen()``.
+    func endPresentingFullScreen() {
+        presentingCount = max(0, presentingCount - 1)
+        isPresentingFullScreenAd = presentingCount > 0
+    }
+
     @ObservationIgnored private var interstitials: [String: InterstitialAdManager] = [:]
     @ObservationIgnored private var appOpens: [String: AppOpenAdManager] = [:]
     @ObservationIgnored private var rewardeds: [String: RewardedAdManager] = [:]

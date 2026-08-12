@@ -5,28 +5,31 @@
 
 import SwiftUI
 
+/// Chỗ đặt native ad trong layout.
+///
+/// Cả vòng đời nằm trong view: nạp lúc hiện lên, lấy ad khỏi kho, trả ad về kho lúc rời
+/// màn hình, và đổi sang ad mới khi manager nạp được lứa mới. App không phải gọi
+/// `load` / `take` / `release` bằng tay.
+///
+/// Layout của cả ba dáng nằm sẵn trong kit (``MonetNativeDefaultAd``). Dáng lấy từ
+/// `nativeStyle` của chính placement đó; truyền `style:` chỉ khi cần đè cứng tại một chỗ.
+///
+/// **Chỗ đặt chỉ thu về 0 chiều cao khi vị trí bị tắt hẳn**: chưa khai trong `ad_config`,
+/// `enable: false`, hoặc user đã mua premium. Còn lại — đang nạp, hay nạp hỏng — đều giữ
+/// khung xương đúng chiều cao, để layout quanh nó không co ra co vào theo từng lần nạp.
 public struct MonetNativeAd: View {
 
     private let placement: String
     private let styleOverride: NativeAdStyle?
 
-    /// Nạp hỏng thì thu về 0 chiều cao thay vì giữ khung xương trống.
-    private let collapsesOnFailure: Bool
-
     @State private var cached: CachedNativeAd?
-    @State private var didFinishFirstLoad = false
 
     /// Vị trí đã phát ra ``cached``. Khác `placement` nghĩa là chỗ gọi vừa đổi vị trí.
     @State private var loadedPlacement: String?
 
-    public init(
-        placement: String,
-        style: NativeAdStyle? = nil,
-        collapsesOnFailure: Bool = true
-    ) {
+    public init(placement: String, style: NativeAdStyle? = nil) {
         self.placement = placement
         self.styleOverride = style
-        self.collapsesOnFailure = false
     }
 
     private var manager: NativeAdManager? { MonetAds.shared.native(placement) }
@@ -61,7 +64,9 @@ public struct MonetNativeAd: View {
                 )
             )
             .onAppear { manager.resumeRefresh() }
-        } else if !didFinishFirstLoad || manager.isLoading || !collapsesOnFailure {
+        } else {
+            // Chưa có ad thì giữ khung xương, kể cả khi lần nạp vừa rồi hỏng: lần sau có
+            // thể mang ad về, và layout quanh chỗ này không được co ra co vào theo đó.
             MonetNativeAdPlaceholder(style: style)
         }
     }
@@ -75,7 +80,6 @@ public struct MonetNativeAd: View {
         // không bao giờ được trả về kho.
         if loadedPlacement != placement {
             releaseCached(to: loadedPlacement)
-            didFinishFirstLoad = false
             loadedPlacement = placement
         }
 
@@ -86,7 +90,6 @@ public struct MonetNativeAd: View {
         if cached != nil { return }
 
         _ = await manager.load()
-        didFinishFirstLoad = true
         takeIfPossible(from: manager)
     }
 

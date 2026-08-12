@@ -173,6 +173,14 @@ final class FullScreenAdCore {
     /// một lần nên nó được nhả khỏi cache ngay khi bắt đầu present — không ai show lại
     /// được cùng một instance.
     func show(from viewController: UIViewController?) async -> AdShowResult {
+        guard !MonetAds.shared.isPresentingFullScreenAd else {
+            return .failedToPresent("Đang có một quảng cáo toàn màn hình khác hiển thị.")
+        }
+
+        guard !PaywallManager.shared.isPaywallShowing else {
+            return .failedToPresent("Paywall đang hiển thị.")
+        }
+
         guard isReady, let prepared else {
             // Giữ ad hết hạn lại chẳng để làm gì.
             if self.prepared != nil { discard() }
@@ -188,6 +196,8 @@ final class FullScreenAdCore {
         self.loadedAdUnitID = nil
         self.rewardOfCurrentShow = nil
         state = .idle
+
+        MonetAds.shared.beginPresentingFullScreen()
 
         return await withCheckedContinuation { continuation in
             showContinuation = continuation
@@ -212,6 +222,7 @@ final class FullScreenAdCore {
         guard let continuation = showContinuation else { return }
         showContinuation = nil
         proxy.clearShowHandlers()
+        MonetAds.shared.endPresentingFullScreen()
         continuation.resume(returning: result)
     }
 }

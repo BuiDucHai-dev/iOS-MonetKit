@@ -16,4 +16,9 @@ public enum AdLoadState: Sendable, Equatable {
 
     public var isReady: Bool { self == .ready }
     public var isLoading: Bool { self == .loading }
+
+    public var isFailed: Bool {
+        if case .failed = self { return true }
+        return false
+    }
 }

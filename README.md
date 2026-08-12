@@ -56,7 +56,7 @@ Tầng quảng cáo (`Sources/MonetKit/Ads/`):
 | `InterstitialAdManager` | Interstitial cho 1 ad unit: `load()` / `show()` |
 | `AppOpenAdManager` | App open, tự coi ad quá 4 giờ là hết hạn |
 | `RewardedAdManager` | Rewarded, phần thưởng trả kèm trong `.dismissed(reward:)` |
-| `BannerAdManager` | Banner adaptive + view `MonetBannerAd` để gắn vào layout |
+| `BannerAdManager` | Banner full width cao 50 + view `MonetBannerAd` để gắn vào layout |
 | `NativeAdManager` | Nạp & giữ kho native ad; `MonetNativeAd` lo phần hiển thị |
 
 ## Cài đặt
