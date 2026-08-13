@@ -121,6 +121,13 @@ public final class MonetAds {
     /// Gọi lại nhiều lần là no-op.
     public func start() async {
         guard !isStarted else { return }
+        #if DEBUG
+        // Máy thật nhận test ad với ad unit thật — simulator được SDK tự coi là test
+        // device, còn máy thật phải khai ID (lấy từ log "<Google> To get test ads...").
+        MobileAds.shared.requestConfiguration.testDeviceIdentifiers = [
+            "269af4b2742998fe916fcd490cda0a56",
+        ]
+        #endif
         _ = await MobileAds.shared.start()
         isStarted = true
     }

@@ -31,10 +31,12 @@ public final class RewardedAdManager {
     public private(set) var state: AdLoadState = .idle
 
     private let core: FullScreenAdCore
+    private let timeout: TimeInterval
 
     public init(unit: AdUnit) {
         self.placement = unit.placement
         self.adUnitIDs = unit.usableAdUnitIDs
+        self.timeout = unit.resolvedTimeout
         self.core = FullScreenAdCore(
             adUnitIDs: unit.usableAdUnitIDs,
             timeout: unit.resolvedTimeout
@@ -68,8 +70,22 @@ public final class RewardedAdManager {
 
     /// Nạp nếu cần rồi show, chờ tối đa `timeoutSeconds` của vị trí.
     /// Đọc `result.reward` để biết có được thưởng hay không.
+    ///
+    /// `loadingOverlay: true` thì suốt khoảng chờ nạp sẽ có màn chờ (trắng 80% +
+    /// progress bar) phủ toàn app qua ``AdLoadingOverlay``; ad sẵn rồi thì không
+    /// hiện gì. Overlay gỡ ngay trước khi ad present hoặc khi nạp hỏng.
     @discardableResult
-    public func show(from viewController: UIViewController? = nil) async -> AdShowResult {
+    public func show(
+        from viewController: UIViewController? = nil,
+        loadingOverlay: Bool = false
+    ) async -> AdShowResult {
+        if loadingOverlay, !core.isReady {
+            AdLoadingOverlay.show(duration: timeout)
+            let loaded = await core.load()
+            AdLoadingOverlay.hide()
+            guard loaded else { return .notReady }
+        }
+
         let result = await core.showWhenReady(from: viewController)
         if autoReloadAfterShow, result.didShow {
             Task { await load() }
