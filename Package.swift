@@ -41,9 +41,9 @@ let package = Package(
                     package: "swift-package-manager-google-mobile-ads"
                 )
             ],
-            // `AdsConfig.json` — danh mục vị trí và bảng chuỗi mặc định, ship kèm kit.
-            // App sửa thẳng file này, hoặc trỏ sang file của riêng nó bằng
-            // `AdConfigSource.appFile(name:)`, hoặc lấy từ Firebase bằng `.remoteConfig`.
+            // `AdsConfig.json` — danh mục vị trí và bảng chuỗi cho lúc dev, ship kèm kit.
+            // Mặc định kit lấy cấu hình từ Firebase (`.remoteConfig`); file này chỉ dùng
+            // khi app tự chọn `AdConfigSource.kitFile` hoặc `.appFile(name:)` lúc dựng.
             resources: [.process("Ads/Resources")]
         ),
         .testTarget(

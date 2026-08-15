@@ -60,6 +60,8 @@ public final class OnboardingViewModel: ObservableObject {
     public func next() {
         guard !isPresentingInterlude else { return }
 
+        MonetAnalytics.log("onboard_\(currentPage + 1)_next")
+
         guard !isLastPage else {
             finish()
             return
@@ -79,6 +81,17 @@ public final class OnboardingViewModel: ObservableObject {
             isPresentingInterlude = false
             currentPage = target
         }
+    }
+
+    /// Trang đã log `onboard_N_view` — mỗi trang chỉ log một lần mỗi phiên, kể cả khi
+    /// view dựng lại (ad chèn giữa đóng, lùi trang rồi tiến lại).
+    private var loggedPageViews: Set<Int> = []
+
+    /// Log lượt xem trang hiện tại (`onboard_1_view`...). ``MonetOnboardingView`` gọi
+    /// mỗi lần trang đổi; app tự vẽ onboarding thì gọi tay cùng chỗ với ``preloadAds()``.
+    public func trackPageView() {
+        guard loggedPageViews.insert(currentPage).inserted else { return }
+        MonetAnalytics.log("onboard_\(currentPage + 1)_view")
     }
 
     /// Nạp sẵn quảng cáo cho bước kế tiếp, theo bảng ``OnboardingAdPlacement/preload``.

@@ -46,6 +46,15 @@ public final class StoreKitManager {
 
     private var updatesTask: Task<Void, Never>?
 
+    // MARK: - Kết quả lần mua gần nhất (cho analytics)
+
+    /// Lý do thất bại của lần `purchase` gần nhất, chuỗi tiếng Anh theo spec tracking
+    /// ("Payment Cancelled", "Payment Not Allowed"...). `nil` khi lần gần nhất thành công.
+    public private(set) var lastPurchaseFailureReason: String?
+
+    /// Lần mua thành công gần nhất có đi qua free trial không.
+    public private(set) var lastPurchaseUsedTrial = false
+
     // MARK: - Setup
 
     /// Call once at app launch: starts the transaction listener,
@@ -111,6 +120,9 @@ public final class StoreKitManager {
     /// If the product isn't loaded yet (e.g. an id pushed via Remote Config after
     /// launch), it is fetched on demand before purchasing.
     public func purchase(_ productID: String) async -> PurchaseOutcome {
+        lastPurchaseFailureReason = nil
+        lastPurchaseUsedTrial = false
+
         if product(for: productID) == nil,
            let fetched = try? await Product.products(for: [productID]).first {
             products.append(fetched)
@@ -119,29 +131,97 @@ public final class StoreKitManager {
             #if DEBUG
             print("[StoreKit] purchase: product \(productID) not found")
             #endif
+            lastPurchaseFailureReason = "Product Not Found"
             return .failed
         }
         do {
             switch try await product.purchase() {
             case .success(let verification):
-                guard case .verified(let transaction) = verification else { return .failed }
+                guard case .verified(let transaction) = verification else {
+                    lastPurchaseFailureReason = "Verification Failed"
+                    logPurchaseFailure(product)
+                    return .failed
+                }
                 await transaction.finish()
                 purchasedProductIDs.insert(transaction.productID)
                 UserDefaults.standard.set(true, forKey: MonetConfig.entitlementKey)
+                logPurchaseSuccess(product, transaction: transaction)
                 await refreshEntitlements()
                 return .success
             case .userCancelled:
+                lastPurchaseFailureReason = "Payment Cancelled"
+                logPurchaseFailure(product)
                 return .cancelled
             case .pending:
+                lastPurchaseFailureReason = "Payment Pending"
                 return .pending
             @unknown default:
+                lastPurchaseFailureReason = "Unknown"
+                logPurchaseFailure(product)
                 return .failed
             }
         } catch {
             #if DEBUG
             print("[StoreKit] purchase failed: \(error.localizedDescription)")
             #endif
+            lastPurchaseFailureReason = Self.failureReason(from: error)
+            logPurchaseFailure(product)
             return .failed
+        }
+    }
+
+    // MARK: - Event mua hàng (frb_*)
+
+    /// Bộ event Firebase bắt buộc theo spec:
+    /// `frb_purchase` = `frb_in_app_purchase` (lifetime) + `frb_subscription`,
+    /// và `frb_subscription` = `frb_trial` + `frb_paid`.
+    private func logPurchaseSuccess(_ product: Product, transaction: Transaction) {
+        let usedTrial: Bool
+        if #available(iOS 17.2, *) {
+            usedTrial = transaction.offer?.paymentMode == .freeTrial
+        } else {
+            usedTrial = product.hasFreeTrial
+        }
+        lastPurchaseUsedTrial = usedTrial
+
+        MonetAnalytics.log("frb_purchase")
+        if product.subscription != nil {
+            MonetAnalytics.log("frb_subscription")
+            MonetAnalytics.log(usedTrial ? "frb_trial" : "frb_paid")
+        } else {
+            MonetAnalytics.log("frb_in_app_purchase")
+        }
+    }
+
+    /// Spec chỉ yêu cầu event thất bại cho gói subscription.
+    private func logPurchaseFailure(_ product: Product) {
+        guard product.subscription != nil else { return }
+        MonetAnalytics.log("frb_subscribe_fail")
+    }
+
+    /// Đổi lỗi StoreKit về chuỗi tiếng Anh cho `reason_fail`.
+    private static func failureReason(from error: Error) -> String {
+        switch error {
+        case StoreKitError.userCancelled:
+            return "Payment Cancelled"
+        case StoreKitError.networkError:
+            return "Network Error"
+        case StoreKitError.notAvailableInStorefront:
+            return "Not Available In Storefront"
+        case StoreKitError.notEntitled:
+            return "Not Entitled"
+        case StoreKitError.systemError:
+            return "System Error"
+        case Product.PurchaseError.purchaseNotAllowed:
+            return "Payment Not Allowed"
+        case Product.PurchaseError.productUnavailable:
+            return "Product Unavailable"
+        case Product.PurchaseError.invalidQuantity:
+            return "Invalid Quantity"
+        case Product.PurchaseError.ineligibleForOffer:
+            return "Ineligible For Offer"
+        default:
+            return error.localizedDescription
         }
     }
 

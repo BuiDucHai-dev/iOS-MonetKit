@@ -89,13 +89,22 @@ public final class PaywallManager {
 
     func append(_ request: PaywallRequest) {
         requests.append(request)
+        MonetAnalytics.logPaywallShown(request)
     }
 
     // MARK: - Đóng
 
+    /// Đang đóng stack vì vừa mua xong — mấy lượt dismiss đó không phải người dùng
+    /// tự đóng, không log `close_iap`.
+    private var isDismissingAfterPurchase = false
+
     /// Đóng paywall trên cùng.
     public func dismiss() {
-        requests.popLast()?.onClose()
+        guard let request = requests.popLast() else { return }
+        if !isDismissingAfterPurchase {
+            MonetAnalytics.logPaywallClosed(request)
+        }
+        request.onClose()
     }
 
     /// Đóng cả stack, từ trên xuống.
@@ -106,7 +115,11 @@ public final class PaywallManager {
     /// Đóng đúng một paywall trong stack (host dùng khi không tra được view).
     public func dismiss(id: UUID) {
         guard let index = requests.firstIndex(where: { $0.id == id }) else { return }
-        requests.remove(at: index).onClose()
+        let request = requests.remove(at: index)
+        if !isDismissingAfterPurchase {
+            MonetAnalytics.logPaywallClosed(request)
+        }
+        request.onClose()
     }
 
     // MARK: - Mua hàng
@@ -114,9 +127,24 @@ public final class PaywallManager {
     /// Mua rồi đóng cả stack nếu thành công. Thất bại thì giữ nguyên paywall để user thử lại.
     @discardableResult
     public func purchase(_ productID: String) async -> PurchaseOutcome {
+        let request = topRequest
         let outcome = await StoreKitManager.shared.purchase(productID)
-        if outcome == .success { dismissAll() }
+        if let request {
+            MonetAnalytics.logPaymentResult(request: request, productID: productID, outcome: outcome)
+        }
+        if outcome == .success {
+            isDismissingAfterPurchase = true
+            dismissAll()
+            isDismissingAfterPurchase = false
+        }
         return outcome
+    }
+
+    /// App gọi khi người dùng chọn một gói trên paywall (event `click_subcription`).
+    /// Chọn gói là state riêng trong view của app nên kit không tự thấy được.
+    public func trackProductSelected(_ productID: String) {
+        guard let request = topRequest else { return }
+        MonetAnalytics.logProductSelected(request: request, productID: productID)
     }
 
     public func restore() async {

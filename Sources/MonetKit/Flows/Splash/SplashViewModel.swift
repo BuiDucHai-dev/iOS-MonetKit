@@ -35,6 +35,7 @@ public final class SplashViewModel: ObservableObject {
     public func startSplashSequence(defaultsRemoteConfig: [String: NSObject]? = nil) {
         guard state == .idle else { return }
 
+        MonetAnalytics.log("splash_view")
         state = .loading
 
         let timeoutTask = Task { [config] in
@@ -105,6 +106,11 @@ public final class SplashViewModel: ObservableObject {
 
     private func showAds() async {
         guard config.didCompleteOnboarding, let ads else { return }
+
+        // Log đúng thời điểm ad phủ màn hình — `show` chỉ trả về khi ad đã đóng,
+        // log sau nó là trễ cả quãng người dùng xem ad.
+        ads.onNextFullScreenPresent = { MonetAnalytics.log("splash_ad_full_view") }
+        defer { ads.onNextFullScreenPresent = nil }
 
         for placement in SplashAdPlan.order {
             if await ads.show(placement: placement) {

@@ -11,10 +11,11 @@ import Foundation
 /// nguồn không đụng tới chỗ nào khác trong app.
 public enum AdConfigSource: Sendable, Equatable {
 
-    /// `AdsConfig.json` ship kèm kit. Đây là mặc định.
+    /// `AdsConfig.json` ship kèm kit — chỉ dành cho lúc dựng và thử luồng, **không**
+    /// còn là mặc định.
     ///
     /// Sửa thẳng `Sources/MonetKit/Ads/Resources/AdsConfig.json` rồi bấm chạy là thấy —
-    /// không publish, không đợi fetch. Dùng cho lúc dựng và thử luồng.
+    /// không publish, không đợi fetch.
     case kitFile
 
     /// Một file JSON trong bundle của **app**, cho app muốn giữ cấu hình của riêng nó
@@ -24,7 +25,8 @@ public enum AdConfigSource: Sendable, Equatable {
     case appFile(name: String)
 
     /// Firebase Remote Config — hai key `ad_config` và `ad_chain_config`.
-    /// Đây là nguồn cho bản phát hành: đổi cấu hình không cần build lại.
+    /// Đây là **mặc định** và là nguồn cho bản phát hành: đổi cấu hình không cần
+    /// build lại.
     case remoteConfig
 }
 

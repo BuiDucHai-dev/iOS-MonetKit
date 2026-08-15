@@ -14,8 +14,22 @@ import GoogleMobileAds
 struct PreparedFullScreenAd {
     let ad: any FullScreenPresentingAd
 
+    /// Tên nguồn ad thắng lượt nạp (`adSourceName` từ response info), cho `ad_source`
+    /// của event analytics. `nil` thì analytics rơi về "admob".
+    let sourceName: String?
+
     /// - Parameter reportReward: chỉ rewarded ad gọi tới, khi người dùng xem đủ điều kiện.
     let present: (_ viewController: UIViewController, _ reportReward: @escaping (MonetAdReward) -> Void) -> Void
+
+    init(
+        ad: any FullScreenPresentingAd,
+        sourceName: String? = nil,
+        present: @escaping (_ viewController: UIViewController, _ reportReward: @escaping (MonetAdReward) -> Void) -> Void
+    ) {
+        self.ad = ad
+        self.sourceName = sourceName
+        self.present = present
+    }
 }
 
 /// Phần chung của ba loại quảng cáo toàn màn hình: chạy thác nước ad unit id, giữ ad
@@ -34,6 +48,10 @@ final class FullScreenAdCore {
 
     private let loadAd: Load
     private let proxy = FullScreenAdDelegateProxy()
+
+    /// Vị trí và loại quảng cáo — chỉ dùng cho analytics (`show_ads_iaa` / `click_ads_iaa`).
+    private let placement: String
+    private let format: MonetAdFormat
 
     /// Thác nước ad unit id, thử lần lượt tới khi có một cái nạp được.
     let adUnitIDs: [String]
@@ -71,12 +89,16 @@ final class FullScreenAdCore {
     var onStateChange: ((AdLoadState) -> Void)?
 
     init(
+        placement: String,
+        format: MonetAdFormat,
         adUnitIDs: [String],
         timeout: TimeInterval,
         validity: TimeInterval? = nil,
         respectsAdInterval: Bool = false,
         load: @escaping Load
     ) {
+        self.placement = placement
+        self.format = format
         self.adUnitIDs = adUnitIDs
         self.timeout = timeout
         self.validity = validity
@@ -221,6 +243,16 @@ final class FullScreenAdCore {
             }
             proxy.onFailToPresent = { [weak self] error in
                 self?.finishShow(.failedToPresent(error.localizedDescription))
+            }
+
+            let source = prepared.sourceName
+            proxy.onImpression = { [weak self] in
+                guard let self else { return }
+                MonetAnalytics.logAdImpression(format: self.format, placement: self.placement, source: source)
+            }
+            proxy.onClick = { [weak self] in
+                guard let self else { return }
+                MonetAnalytics.logAdClick(format: self.format, placement: self.placement, source: source)
             }
 
             prepared.present(presenter) { [weak self] reward in

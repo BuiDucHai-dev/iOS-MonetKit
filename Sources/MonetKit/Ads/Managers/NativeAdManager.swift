@@ -38,6 +38,34 @@ final class NativeAdLoaderProxy: NSObject, NativeAdLoaderDelegate, @unchecked Se
     }
 }
 
+/// Cầu nối `NativeAdDelegate` cho analytics impression/click.
+///
+/// `NativeAdDelegate` được SDK khai `NS_SWIFT_UI_ACTOR` (delegate hiển thị, cùng nhóm
+/// với `FullScreenContentDelegate`), nên đứng trên `@MainActor` là khớp.
+@MainActor
+final class NativeAdEventProxy: NSObject, NativeAdDelegate {
+
+    weak var manager: NativeAdManager?
+
+    func nativeAdDidRecordImpression(_ nativeAd: NativeAd) {
+        guard let manager else { return }
+        MonetAnalytics.logAdImpression(
+            format: .native,
+            placement: manager.placement,
+            source: nativeAd.responseInfo.loadedAdNetworkResponseInfo?.adSourceName
+        )
+    }
+
+    func nativeAdDidRecordClick(_ nativeAd: NativeAd) {
+        guard let manager else { return }
+        MonetAnalytics.logAdClick(
+            format: .native,
+            placement: manager.placement,
+            source: nativeAd.responseInfo.loadedAdNetworkResponseInfo?.adSourceName
+        )
+    }
+}
+
 /// Một native ad đã nạp, nằm trong kho của ``NativeAdManager``.
 ///
 /// Native ad **dùng lại được**, nên kho không vứt ad đi sau khi hiển thị. Hai cờ phân
@@ -104,6 +132,7 @@ public final class NativeAdManager {
     public private(set) var cache: [CachedNativeAd] = []
 
     @ObservationIgnored private let proxy = NativeAdLoaderProxy()
+    @ObservationIgnored private let eventProxy = NativeAdEventProxy()
     @ObservationIgnored private var adLoader: AdLoader?
     @ObservationIgnored private var loadTask: Task<Bool, Never>?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
@@ -119,6 +148,7 @@ public final class NativeAdManager {
         self.adUnitIDs = unit.usableAdUnitIDs
         self.refreshSeconds = unit.resolvedRefresh
         proxy.manager = self
+        eventProxy.manager = self
     }
 
     deinit {
@@ -177,6 +207,8 @@ public final class NativeAdManager {
         for adUnitID in adUnitIDs {
             let ads = await loadOnce(adUnitID: adUnitID, count: count, rootViewController: rootViewController)
             guard ads.isEmpty else {
+                // Gắn delegate analytics trước khi ad có cơ hội lên màn.
+                ads.forEach { $0.delegate = eventProxy }
                 cache.append(contentsOf: ads.map { CachedNativeAd(ad: $0, adUnitID: adUnitID) })
                 state = .ready
                 return true

@@ -32,13 +32,18 @@ public final class InterstitialAdManager {
         self.placement = unit.placement
         self.adUnitIDs = unit.usableAdUnitIDs
         self.core = FullScreenAdCore(
+            placement: unit.placement,
+            format: .interstitial,
             adUnitIDs: unit.usableAdUnitIDs,
             timeout: unit.resolvedTimeout,
             respectsAdInterval: true
         ) { adUnitID, proxy in
             let ad = try await InterstitialAd.load(with: adUnitID, request: Request())
             ad.fullScreenContentDelegate = proxy
-            return PreparedFullScreenAd(ad: ad) { viewController, _ in
+            return PreparedFullScreenAd(
+                ad: ad,
+                sourceName: ad.responseInfo.loadedAdNetworkResponseInfo?.adSourceName
+            ) { viewController, _ in
                 ad.present(from: viewController)
             }
         }

@@ -62,6 +62,7 @@ struct PaywallLayer: View {
             purchase: { productID in
                 guard let productID = productID ?? request.defaultProductID,
                       !isPurchasing else { return }
+                MonetAnalytics.logCTAClicked(request: request, productID: productID)
                 isPurchasing = true
                 Task {
                     _ = await manager.purchase(productID)

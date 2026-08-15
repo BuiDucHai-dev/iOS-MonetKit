@@ -38,12 +38,17 @@ public final class RewardedAdManager {
         self.adUnitIDs = unit.usableAdUnitIDs
         self.timeout = unit.resolvedTimeout
         self.core = FullScreenAdCore(
+            placement: unit.placement,
+            format: .rewarded,
             adUnitIDs: unit.usableAdUnitIDs,
             timeout: unit.resolvedTimeout
         ) { adUnitID, proxy in
             let ad = try await RewardedAd.load(with: adUnitID, request: Request())
             ad.fullScreenContentDelegate = proxy
-            return PreparedFullScreenAd(ad: ad) { viewController, reportReward in
+            return PreparedFullScreenAd(
+                ad: ad,
+                sourceName: ad.responseInfo.loadedAdNetworkResponseInfo?.adSourceName
+            ) { viewController, reportReward in
                 ad.present(from: viewController) {
                     let reward = ad.adReward
                     reportReward(

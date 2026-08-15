@@ -31,6 +31,8 @@ public final class AppOpenAdManager {
         self.placement = unit.placement
         self.adUnitIDs = unit.usableAdUnitIDs
         self.core = FullScreenAdCore(
+            placement: unit.placement,
+            format: .appOpen,
             adUnitIDs: unit.usableAdUnitIDs,
             timeout: unit.resolvedTimeout,
             validity: Self.validityDuration,
@@ -38,7 +40,10 @@ public final class AppOpenAdManager {
         ) { adUnitID, proxy in
             let ad = try await AppOpenAd.load(with: adUnitID, request: Request())
             ad.fullScreenContentDelegate = proxy
-            return PreparedFullScreenAd(ad: ad) { viewController, _ in
+            return PreparedFullScreenAd(
+                ad: ad,
+                sourceName: ad.responseInfo.loadedAdNetworkResponseInfo?.adSourceName
+            ) { viewController, _ in
                 ad.present(from: viewController)
             }
         }

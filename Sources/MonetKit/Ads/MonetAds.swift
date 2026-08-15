@@ -6,6 +6,12 @@
 import Foundation
 import GoogleMobileAds
 
+#if DEBUG
+import AdSupport
+import CryptoKit
+import UIKit
+#endif
+
 /// Cửa vào của tầng quảng cáo: khởi động SDK, giữ danh mục `AdUnit`, và phát ra
 /// manager tương ứng cho từng placement.
 ///
@@ -38,10 +44,10 @@ public final class MonetAds {
     /// một vị trí. Màn nào chạy chuỗi thì màn đó tự tra; splash tra qua ``SplashAdPlan``.
     public private(set) var chains: [String: AdChain] = [:]
 
-    /// Cấu hình đọc từ đâu. Mặc định là `AdsConfig.json` ship kèm kit.
+    /// Cấu hình đọc từ đâu. Mặc định là Firebase Remote Config — không đọc file offline.
     ///
     /// Đổi bằng ``configure(source:)``, đừng gán tay — gán không nạp lại cấu hình.
-    public private(set) var configSource: AdConfigSource = .kitFile
+    public private(set) var configSource: AdConfigSource = .remoteConfig
 
     /// User đã mua premium thì không phát manager nào nữa — cùng quy ước với
     /// `PaywallManager`, nơi premium cũng chặn ngay từ đầu.
@@ -71,10 +77,20 @@ public final class MonetAds {
     /// vào lúc chuyển tiếp, và cờ đơn sẽ tắt sớm ngay giữa lượt còn lại.
     @ObservationIgnored private var presentingCount = 0
 
+    /// Chạy đúng một lần vào lượt present toàn màn hình kế tiếp, ngay lúc ad bắt đầu
+    /// phủ màn — cho nơi nào cần log analytics theo *thời điểm hiện* trong khi đang
+    /// `await show(...)` (lời gọi đó chỉ trả về khi ad đã đóng). Splash dùng cho
+    /// `splash_ad_full_view`. Nổ xong tự gỡ; không ad nào hiện thì nơi đăng ký tự gỡ.
+    @ObservationIgnored var onNextFullScreenPresent: (() -> Void)?
+
     /// Đánh dấu bắt đầu một lượt hiển thị che kín màn hình.
     func beginPresentingFullScreen() {
         presentingCount += 1
         isPresentingFullScreenAd = true
+        if let hook = onNextFullScreenPresent {
+            onNextFullScreenPresent = nil
+            hook()
+        }
     }
 
     /// Đánh dấu kết thúc. Ghép cặp với ``beginPresentingFullScreen()``.
@@ -123,14 +139,33 @@ public final class MonetAds {
         guard !isStarted else { return }
         #if DEBUG
         // Máy thật nhận test ad với ad unit thật — simulator được SDK tự coi là test
-        // device, còn máy thật phải khai ID (lấy từ log "<Google> To get test ads...").
-        MobileAds.shared.requestConfiguration.testDeviceIdentifiers = [
-            "269af4b2742998fe916fcd490cda0a56",
-        ]
+        // device, còn máy thật phải khai ID. ID trong log "<Google> To get test ads..."
+        // chỉ là MD5 của IDFA (IDFA bị chặn thì SDK rơi về IDFV), nên tự tính và tự
+        // đăng ký cả hai — khỏi chép tay từ log, và không đổi ID mỗi lần cài lại app.
+        MobileAds.shared.requestConfiguration.testDeviceIdentifiers = Self.debugTestDeviceIdentifiers
         #endif
         _ = await MobileAds.shared.start()
         isStarted = true
     }
+
+    #if DEBUG
+    /// MD5 của IDFA và IDFV — đúng giá trị SDK in ra ở log "<Google> To get test ads...".
+    ///
+    /// ATT chưa cho phép thì IDFA toàn số 0, SDK dùng IDFV thay; đăng ký cả hai nên
+    /// trường hợp nào cũng khớp. IDFV đổi khi xoá app cài lại (hết app cùng vendor),
+    /// nhưng vì tính lại mỗi lần chạy nên không phải cập nhật gì bằng tay.
+    private static var debugTestDeviceIdentifiers: [String] {
+        var raw = [ASIdentifierManager.shared().advertisingIdentifier.uuidString]
+        if let vendorID = UIDevice.current.identifierForVendor?.uuidString {
+            raw.append(vendorID)
+        }
+        return raw.map { id in
+            Insecure.MD5.hash(data: Data(id.utf8))
+                .map { String(format: "%02x", $0) }
+                .joined()
+        }
+    }
+    #endif
 
     // MARK: - Danh mục
 
@@ -166,13 +201,13 @@ public final class MonetAds {
 
     /// Chọn nguồn cấu hình rồi nạp luôn. Gọi một lần lúc launch.
     ///
-    ///     MonetAds.shared.configure()                      // AdsConfig.json của kit
-    ///     MonetAds.shared.configure(source: .remoteConfig)  // Firebase
+    ///     MonetAds.shared.configure()                      // Firebase Remote Config (mặc định)
+    ///     MonetAds.shared.configure(source: .kitFile)      // file của kit, chỉ cho lúc dev
     ///
     /// Nguồn `.remoteConfig` thì lần nạp ở đây chỉ lấy được default đã đăng ký; cấu hình
     /// thật về sau khi fetch xong, và splash tự gọi ``reloadConfig()`` lúc đó.
     @discardableResult
-    public func configure(source: AdConfigSource = .kitFile) -> Bool {
+    public func configure(source: AdConfigSource = .remoteConfig) -> Bool {
         configSource = source
         return reloadConfig()
     }

@@ -107,7 +107,21 @@ public final class BannerAdManager {
             self?.advanceWaterfall(after: error)
         }
         proxy.onImpression = { [weak self] in
-            self?.hasBeenShown = true
+            guard let self else { return }
+            self.hasBeenShown = true
+            MonetAnalytics.logAdImpression(
+                format: .banner,
+                placement: self.placement,
+                source: self.bannerView?.responseInfo?.loadedAdNetworkResponseInfo?.adSourceName
+            )
+        }
+        proxy.onClick = { [weak self] in
+            guard let self else { return }
+            MonetAnalytics.logAdClick(
+                format: .banner,
+                placement: self.placement,
+                source: self.bannerView?.responseInfo?.loadedAdNetworkResponseInfo?.adSourceName
+            )
         }
     }
 

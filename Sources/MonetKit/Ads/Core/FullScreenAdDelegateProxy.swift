@@ -22,6 +22,8 @@ final class FullScreenAdDelegateProxy: NSObject, FullScreenContentDelegate {
 
     /// Gỡ toàn bộ handler của một lần show, tránh lần show sau ăn nhầm callback cũ.
     func clearShowHandlers() {
+        onImpression = nil
+        onClick = nil
         onWillPresent = nil
         onDismiss = nil
         onFailToPresent = nil
