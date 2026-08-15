@@ -91,4 +91,14 @@ public struct AdConfigFile: Decodable, Sendable {
     public static func loadFromKit() -> AdConfigFile? {
         load(name: defaultName, bundle: .module)
     }
+
+    /// Nội dung thô của file kit, cho app đăng ký làm default của key `ad_config`
+    /// (bundle gộp) trước lần fetch Remote Config đầu tiên.
+    public static func kitRawJSONString() -> String? {
+        guard
+            let url = Bundle.module.url(forResource: defaultName, withExtension: "json"),
+            let data = try? Data(contentsOf: url)
+        else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
 }
