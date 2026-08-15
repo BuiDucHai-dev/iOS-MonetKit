@@ -18,8 +18,6 @@ public final class SplashViewModel: ObservableObject {
 
     private var didProceed = false
 
-    private var didApplyAdConfig = false
-
     public init(config: SplashFlowConfig = SplashFlowConfig()) {
         self.config = config
     }
@@ -59,18 +57,17 @@ public final class SplashViewModel: ObservableObject {
         }
     }
 
-    /// Nạp lại danh mục vị trí quảng cáo từ nguồn đang dùng.
+    /// Nạp danh mục vị trí quảng cáo từ nguồn đang dùng, **lấy được gì thì lấy nấy**.
     ///
-    /// Phải chạy **sau** khi Remote Config fetch xong, không phải lúc launch. Nguồn
-    /// `.remoteConfig` thì lần `configure(source:)` lúc launch chạy trước fetch nên chỉ
-    /// đọc được default đã đăng ký — chưa đăng ký gì thì `units` rỗng. Rỗng là mọi
-    /// `unit(for:)` trả `nil`, tức là không chuỗi nào chạy và không banner nào hiện,
-    /// im lặng, không có lỗi nào để lần ra.
+    /// Không chốt một lần: hai đường (hết giờ / fetch xong) đều gọi, và đường nào tới
+    /// trước cũng chỉ nạp đúng những gì Remote Config đang có lúc đó. Chưa có thì
+    /// ``MonetAds/configure(units:)`` nhận danh sách rỗng — nó **gộp** chứ không thay
+    /// nên không xoá mất gì; lượt gọi sau, khi cấu hình thật đã về, mới thực sự điền vào.
     ///
-    /// Nguồn file thì gọi ở đây vô hại — đọc lại đúng file đó.
+    /// Đây là chỗ trước kia làm mất quảng cáo cả phiên đầu tiên: lần cài đầu, fetch phải
+    /// đăng ký Installations ID trước nên hay quá `timeoutMilliseconds`, đường hết giờ
+    /// nạp trúng lúc còn rỗng rồi chốt luôn, cấu hình thật về sau không ai nạp nữa.
     private func applyRemoteAdConfig() {
-        guard !didApplyAdConfig else { return }
-        didApplyAdConfig = true
         MonetAds.shared.reloadConfig()
     }
 

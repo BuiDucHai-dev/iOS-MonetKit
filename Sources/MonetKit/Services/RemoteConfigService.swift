@@ -39,10 +39,16 @@ public enum RemoteConfigService {
 
         remoteConfig.setDefaults(defaults)
 
-        // Realtime updates: activate new values as soon as they are published.
+        // Realtime updates: activate new values as soon as they are published, then
+        // push the fresh ad catalog into MonetAds — activating alone only updates the
+        // stored values; the ad layer keeps whatever it read at apply time.
         _ = remoteConfig.addOnConfigUpdateListener { _, error in
             guard error == nil else { return }
-            remoteConfig.activate()
+            remoteConfig.activate { _, _ in
+                Task { @MainActor in
+                    MonetAds.shared.reloadConfig()
+                }
+            }
         }
 
         // Initial fetch: pull the latest server values right away.
