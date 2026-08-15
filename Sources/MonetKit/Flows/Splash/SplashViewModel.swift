@@ -83,6 +83,13 @@ public final class SplashViewModel: ObservableObject {
             await StoreKitManager.shared.configure(ids: IAPRemoteConfig.current.allIDs)
         }
 
+        // Chờ SDK quảng cáo khởi động xong — trong đó có hộp thoại ATT. Đặt ở đây để
+        // người dùng trả lời ATT ngay trên nền splash, trước khi thấy onboarding, và để
+        // chuỗi quảng cáo splash ngay dưới không bắn request lúc chưa biết có IDFA hay
+        // không. App gọi `start()` sớm hơn ở launch cũng không sao: mọi lượt gọi cùng
+        // chờ đúng một lượt khởi động.
+        await MonetAds.shared.start()
+
         // Chưa qua onboarding: đóng splash luôn, không paywall nên cũng không có
         // animation nào phải chờ.
         guard config.didCompleteOnboarding else {

@@ -3,13 +3,14 @@
 //  MonetKit
 //
 
+import AppTrackingTransparency
 import Foundation
 import GoogleMobileAds
+import UIKit
 
 #if DEBUG
 import AdSupport
 import CryptoKit
-import UIKit
 #endif
 
 /// Cửa vào của tầng quảng cáo: khởi động SDK, giữ danh mục `AdUnit`, và phát ra
@@ -133,10 +134,31 @@ public final class MonetAds {
 
     // MARK: - Khởi động
 
+    @ObservationIgnored private var startTask: Task<Void, Never>?
+
     /// Khởi động Google Mobile Ads SDK. Gọi một lần lúc launch, càng sớm càng tốt.
-    /// Gọi lại nhiều lần là no-op.
+    ///
+    /// Gọi lại nhiều lần là no-op, và **gọi song song cũng an toàn**: mọi lượt gọi cùng
+    /// chờ đúng một lượt khởi động. Cần vậy vì app hay bắn `start()` ở `init` rồi splash
+    /// lại `await` một lượt nữa — hai lượt cùng chạy sẽ hiện hộp thoại ATT hai lần.
     public func start() async {
+        if let startTask {
+            await startTask.value
+            return
+        }
+
+        let task = Task { await performStart() }
+        startTask = task
+        await task.value
+    }
+
+    private func performStart() async {
         guard !isStarted else { return }
+
+        // Xin ATT **trước** khi khởi động SDK: quyết định của người dùng có ngay từ
+        // request đầu tiên, không phải đợi lần chạy sau mới có IDFA.
+        await requestTrackingAuthorizationIfNeeded()
+
         #if DEBUG
         // Máy thật nhận test ad với ad unit thật — simulator được SDK tự coi là test
         // device, còn máy thật phải khai ID. ID trong log "<Google> To get test ads..."
@@ -147,6 +169,41 @@ public final class MonetAds {
         _ = await MobileAds.shared.start()
         isStarted = true
     }
+
+    /// Bật/tắt hộp thoại App Tracking Transparency. Tắt thì kit không xin gì, app tự lo.
+    public var requestsTrackingAuthorization: Bool = true
+
+    /// Xin quyền theo dõi (IDFA). Trả về ngay nếu người dùng đã trả lời từ lần trước —
+    /// iOS chỉ hiện hộp thoại đúng một lần trong đời cài đặt.
+    ///
+    /// Hai ràng buộc của iOS, thiếu cái nào cũng thành "gọi mà không thấy gì":
+    ///
+    /// - `NSUserTrackingUsageDescription` phải có trong `Info.plist` của app. Thiếu key
+    ///   thì hộp thoại không hiện và App Store từ chối bản build.
+    /// - App phải đang ở trạng thái `.active`. Gọi lúc còn `.inactive` (ngay lúc launch,
+    ///   hoặc trong lúc splash đang chuyển màn) thì hộp thoại không lên và hệ thống trả
+    ///   `.denied` **vĩnh viễn** — mất IDFA cả đời cài đặt đó. Nên chờ active trước.
+    private func requestTrackingAuthorizationIfNeeded() async {
+        guard requestsTrackingAuthorization else { return }
+        guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined else { return }
+
+        await waitUntilApplicationIsActive()
+        _ = await ATTrackingManager.requestTrackingAuthorization()
+    }
+
+    /// Chờ tới lúc app thật sự `.active`. Bỏ cuộc sau `trackingAuthorizationActiveTimeout`
+    /// để không giữ luôn `start()` — quá giờ thì bỏ lượt xin này, lần chạy sau xin lại
+    /// (trạng thái vẫn còn `.notDetermined` nên không mất gì).
+    private func waitUntilApplicationIsActive() async {
+        guard UIApplication.shared.applicationState != .active else { return }
+
+        let deadline = Date().addingTimeInterval(Self.trackingAuthorizationActiveTimeout)
+        while UIApplication.shared.applicationState != .active, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 100 * 1_000_000)
+        }
+    }
+
+    private static let trackingAuthorizationActiveTimeout: TimeInterval = 5
 
     #if DEBUG
     /// MD5 của IDFA và IDFV — đúng giá trị SDK in ra ở log "<Google> To get test ads...".
